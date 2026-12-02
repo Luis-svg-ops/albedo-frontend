@@ -1,14 +1,11 @@
-import { createRegistrationService } from '../../src/services/registrationService'
+import { createRegistrationService, registrationPayload } from '../../src/services/registrationService'
 import { validateRegistration, validateRut } from '../../src/services/registrationValidation'
-import { createLoginService, USERS_KEY, LOGIN_SESSION_KEY } from '../../src/services/loginService'
 import { validatePassword } from '../../src/services/passwordPolicy'
+import { ApiError } from '../../src/services/api'
 import { registrationFixture as valid } from './registrationFixture'
-import { createStorageMock } from './storageMock'
+import { authResponse, createApiMock } from './storageMock'
 
-describe('Registro: validaciones y persistencia compatible', () => {
-  let mock: ReturnType<typeof createStorageMock>
-  let service: ReturnType<typeof createRegistrationService>
-  beforeEach(() => { mock = createStorageMock(); service = createRegistrationService(mock.storage) })
+describe('Registro: validaciones y alta en el backend', () => {
   it('REG-01 RUT módulo 11 admite DV numérico, K y cero y rechaza dígitos erróneos', () => {
     expect(validateRut('12345678', '5')).toBe('')
     expect(validateRut('1000005', 'k')).toBe('')
@@ -48,47 +45,41 @@ describe('Registro: validaciones y persistencia compatible', () => {
     expect(validatePassword('Corta12#')).not.toBe('')
     expect(validatePassword('Cumbre2026@')).toContain('Debe contener un símbolo')
   })
-  it('REG-07 registra solamente Cliente y omite confirmación y privilegios solicitados', () => {
-    const hostile = { ...valid, tipoUsuario: 'Administrador' }
-    expect(service.register(hostile).status).toBe('success')
-    const user = JSON.parse(mock.values.get(USERS_KEY)!)[0]
-    expect(user.tipoUsuario).toBe('Cliente')
-    expect(user.confirmarContrasena).toBeUndefined()
-    expect(user.run).toBe('111111111')
-    expect(user.fechaNacimiento).toBe('')
+  it('REG-07 el cuerpo enviado no incluye rol ni confirmación: el servidor asigna CLIENTE', () => {
+    const payload = registrationPayload({ ...valid, tipoUsuario: 'Administrador' } as typeof valid)
+    expect('tipoUsuario' in payload).toBeFalse()
+    expect('confirmarContrasena' in payload).toBeFalse()
+    expect(payload.run).toBe('11111111-1')
+    expect(payload.fechaNacimiento).toBeNull()
+    expect(payload.numeroUnidad).toBe('')
   })
-  it('REG-08 impide duplicar correo sin distinguir mayúsculas ni sobrescribir usuarios anteriores', () => {
-    const old = { correo: ' MARIA@DUOC.CL ', rolAnterior: 'conservar' }
-    mock.values.set(USERS_KEY, JSON.stringify([old]))
-    expect(service.register(valid).status).toBe('invalid')
-    expect(JSON.parse(mock.values.get(USERS_KEY)!)).toEqual([old])
-  })
-  it('REG-09 impide duplicar un RUT guardado en formato heredado', () => {
-    mock.values.set(USERS_KEY, JSON.stringify([{ rutNumero: '11111111', digitoVerificador: '1' }]))
-    const result = service.register(valid)
+  it('REG-08 un 409 del servidor (correo o RUT ya registrado) se muestra como error del formulario', async () => {
+    const api = createApiMock(() => { throw new ApiError(409, 'Correo o RUN ya registrados.') })
+    const result = await createRegistrationService(api).register(valid)
     if (result.status !== 'invalid') { fail('Se esperaba duplicado'); return }
-    expect(result.errors.rutNumero).toBe('Este RUT ya se encuentra registrado')
+    expect(result.errors.correo).toContain('ya se encuentran registrados')
   })
-  it('REG-10 la cuenta nueva inicia sesión con contraseña larga y las anteriores siguen funcionando', () => {
-    const password = 'Cumbre2026#Larga'
-    service.register({ ...valid, contrasena: password, confirmarContrasena: password })
-    const login = createLoginService(mock.storage)
-    expect(login.authenticate(valid.correo, password).status).toBe('success')
-    expect(login.authenticate('admin@duoc.cl', 'Admin2026#').status).toBe('success')
-    expect(login.authenticate(valid.correo, password + 'x').status).toBe('incorrect')
+  it('REG-09 datos inválidos no llegan al servidor', async () => {
+    const api = createApiMock()
+    expect((await createRegistrationService(api).register({ ...valid, correo: 'maria@hotmail.com' })).status).toBe('invalid')
+    expect(api).not.toHaveBeenCalled()
   })
-  it('REG-11 JSON corrupto o almacenamiento bloqueado no producen éxito ni destruyen datos', () => {
-    mock.values.set(USERS_KEY, '{corrupto')
-    expect(() => service.register(valid)).toThrowError()
-    expect(mock.values.get(USERS_KEY)).toBe('{corrupto')
-    mock.values.set(USERS_KEY, '[]')
-    mock.storage.setItem.and.throwError('QuotaExceededError')
-    expect(() => service.register(valid)).toThrowError()
-    expect(mock.values.get(USERS_KEY)).toBe('[]')
+  it('REG-10 una cuenta válida se crea con POST /auth/register y la respuesta trae el token', async () => {
+    const api = createApiMock(() => authResponse())
+    const result = await createRegistrationService(api).register({ ...valid, contrasena: 'Cumbre2026#Larga', confirmarContrasena: 'Cumbre2026#Larga' })
+    if (result.status !== 'success') { fail('Se esperaba registro'); return }
+    expect(result.auth.token).toBe('jwt-de-prueba')
+    expect(api).toHaveBeenCalledOnceWith('/auth/register', jasmine.objectContaining({ method: 'POST', auth: false }))
+    expect((api.calls.argsFor(0)[1] as { body: { contrasena: string } }).body.contrasena).toBe('Cumbre2026#Larga')
   })
-  it('REG-12 registrar no inicia sesión ni modifica carrito, órdenes o tema', () => {
-    for (const key of [LOGIN_SESSION_KEY, 'carritoAlbedo', 'ordenesAlbedo', 'albedo:theme:guest']) mock.values.set(key, 'conservar')
-    expect(service.register(valid).status).toBe('success')
-    for (const key of [LOGIN_SESSION_KEY, 'carritoAlbedo', 'ordenesAlbedo', 'albedo:theme:guest']) expect(mock.values.get(key)).toBe('conservar')
+  it('REG-11 sin conexión el error se propaga y no se informa éxito', async () => {
+    const api = createApiMock(() => { throw new ApiError(0, 'No se pudo conectar con el servidor.') })
+    await expectAsync(createRegistrationService(api).register(valid)).toBeRejectedWithError(/conectar/)
+  })
+  it('REG-12 un 400 del servidor muestra su mensaje sin marcar campos', async () => {
+    const api = createApiMock(() => { throw new ApiError(400, 'contrasena: La contraseña debe tener entre 10 y 72 caracteres') })
+    const result = await createRegistrationService(api).register(valid)
+    expect(result.status).toBe('invalid')
+    expect(result.message).toContain('entre 10 y 72')
   })
 })

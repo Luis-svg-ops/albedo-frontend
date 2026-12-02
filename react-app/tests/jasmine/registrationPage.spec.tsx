@@ -6,19 +6,22 @@ import Login from '../../src/pages/Login'
 import Header from '../../src/components/Header'
 import ThemeProvider from '../../src/theme/ThemeProvider'
 import { createRegistrationService } from '../../src/services/registrationService'
-import { createLoginService, USERS_KEY, LOGIN_SESSION_KEY } from '../../src/services/loginService'
+import { createLoginService, LOGIN_SESSION_KEY } from '../../src/services/loginService'
+import { ApiError } from '../../src/services/api'
 import { registrationFixture as valid } from './registrationFixture'
-import { createStorageMock } from './storageMock'
+import { authResponse, createApiMock, createStorageMock } from './storageMock'
 
-describe('Registro React: formulario y flujo hacia Login', () => {
+describe('Registro React: formulario y alta en el backend simulado', () => {
   let container: HTMLDivElement
   let root: Root
   let mock: ReturnType<typeof createStorageMock>
+  let api: ReturnType<typeof createApiMock>
   let previousTheme: string | undefined
   let previousScheme: string
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     mock = createStorageMock(); mock.values.set('albedo:theme:guest', 'dark')
+    api = createApiMock(() => authResponse())
     spyOnProperty(window, 'localStorage', 'get').and.returnValue(mock.storage as unknown as Storage)
     previousTheme = document.documentElement.dataset.bsTheme
     previousScheme = document.documentElement.style.colorScheme
@@ -32,8 +35,8 @@ describe('Registro React: formulario y flujo hacia Login', () => {
     Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
   })
   async function mount() {
-    const registration = createRegistrationService(mock.storage)
-    const login = createLoginService(mock.storage)
+    const registration = createRegistrationService(api)
+    const login = createLoginService(mock.storage, api)
     await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/registro.html']}>
       <Header cartCount={2} /><Routes>
         <Route path="/registro.html" element={<Registro service={registration} />} />
@@ -56,7 +59,8 @@ describe('Registro React: formulario y flujo hacia Login', () => {
       if (value) change(id, value)
     }
   }
-  function submit() { act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))) }
+  // El envío espera la respuesta del backend: act async deja terminar la promesa.
+  async function submit() { await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) }) }
   it('RUI-01 conserva todos los campos y etiquetas, fecha opcional y enlaces React', async () => {
     await mount()
     const fields = container.querySelectorAll('main input, main select')
@@ -80,7 +84,7 @@ describe('Registro React: formulario y flujo hacia Login', () => {
     change('tipoDomicilioRegistro', 'Departamento'); change('numeroUnidadRegistro', '504'); change('tipoDomicilioRegistro', 'Casa')
     const unit = container.querySelector<HTMLInputElement>('#numeroUnidadRegistro')!
     expect(unit.disabled).toBeTrue(); expect(unit.value).toBe('')
-    change('tipoDomicilioRegistro', 'Departamento'); submit()
+    change('tipoDomicilioRegistro', 'Departamento'); await submit()
     expect(unit.disabled).toBeFalse()
     expect(container.textContent).toContain('Ingrese el número del departamento')
   })
@@ -89,32 +93,31 @@ describe('Registro React: formulario y flujo hacia Login', () => {
     change('runRegistro', 'abc11111111'); change('dvRegistro', 'xk')
     expect(container.querySelector<HTMLInputElement>('#runRegistro')!.value).toBe('11111111')
     expect(container.querySelector<HTMLInputElement>('#dvRegistro')!.value).toBe('K')
-    submit(); change('nombreRegistro', 'María')
+    await submit(); change('nombreRegistro', 'María')
     expect(container.textContent).toContain('El RUT ingresado no es válido')
     expect(container.querySelector('#runRegistro')!.getAttribute('aria-invalid')).toBe('true')
   })
-  it('RUI-05 registra una sola cuenta, navega a Login y autentica conservando tema y Header', async () => {
+  it('RUI-05 registra una sola cuenta, inicia sesión con el token recibido y vuelve a Inicio', async () => {
     await mount(); jasmine.clock().install(); complete()
     const longPassword = 'Cumbre2026#Larga'
     change('contrasenaRegistro', longPassword); change('confirmarContrasenaRegistro', longPassword)
-    submit(); submit()
+    await submit(); await submit()
+    expect(api).toHaveBeenCalledTimes(1)
+    expect(api.calls.argsFor(0)[0]).toBe('/auth/register')
     expect(container.textContent).toContain('Cuenta creada correctamente.')
-    expect(JSON.parse(mock.values.get(USERS_KEY)!).length).toBe(1)
-    expect(mock.values.has(LOGIN_SESSION_KEY)).toBeFalse()
+    const saved = JSON.parse(mock.values.get(LOGIN_SESSION_KEY)!)
+    expect(saved.tipoUsuario).toBe('Cliente'); expect(saved.token).toBe('jwt-de-prueba')
+    expect(mock.values.get(LOGIN_SESSION_KEY)).not.toContain(longPassword)
     await act(async () => { jasmine.clock().tick(1500) })
-    expect(container.querySelector('#formularioLogin')).not.toBeNull()
-    change('correoLogin', valid.correo); change('contrasenaLogin', longPassword); submit()
-    expect(container.textContent).toContain('Inicio de sesión exitoso.')
-    act(() => jasmine.clock().tick(700))
     expect(container.textContent).toContain('Inicio React')
-    expect(container.querySelector('header')).not.toBeNull()
+    expect(container.querySelector('header')!.textContent).toContain('Hola, María')
     expect(document.documentElement.dataset.bsTheme).toBe('dark')
-    expect(JSON.parse(mock.values.get(LOGIN_SESSION_KEY)!).tipoUsuario).toBe('Cliente')
   })
-  it('RUI-06 informa un fallo de persistencia sin confirmar registro ni navegar', async () => {
-    await mount(); complete(); mock.storage.setItem.and.throwError('Cuota agotada'); submit()
-    expect(container.textContent).toContain('No se pudo guardar la cuenta.')
-    expect(mock.values.has(USERS_KEY)).toBeFalse()
+  it('RUI-06 un error del servidor se informa sin confirmar registro ni navegar', async () => {
+    api.and.callFake(async () => { throw new ApiError(0, 'No se pudo conectar con el servidor.') })
+    await mount(); complete(); await submit()
+    expect(container.textContent).toContain('No se pudo crear la cuenta. No se pudo conectar con el servidor.')
+    expect(mock.values.has(LOGIN_SESSION_KEY)).toBeFalse()
     expect(container.querySelector('#formularioRegistro')).not.toBeNull()
   })
   it('RUI-07 alternar el tema conserva los campos de dirección y usa el tema compartido', async () => {

@@ -1,11 +1,10 @@
-import { createLoginService, LOGIN_SESSION_KEY, USERS_KEY } from '../../src/services/loginService'
+import { createLoginService, LOGIN_SESSION_KEY } from '../../src/services/loginService'
 import { validateLoginEmail, validateLoginPassword } from '../../src/services/loginValidation'
-import { createStorageMock } from './storageMock'
+import { ApiError } from '../../src/services/api'
+import { authResponse, createApiMock, createStorageMock } from './storageMock'
 
-describe('Login: validación y autenticación local compatible', () => {
+describe('Login: validación local y autenticación contra el backend', () => {
   let mock: ReturnType<typeof createStorageMock>
-  let service: ReturnType<typeof createLoginService>
-  beforeEach(() => { mock = createStorageMock(); service = createLoginService(mock.storage) })
   it('LOG-01 limita el correo a los dominios originales, sin espacios ni formatos inválidos', () => {
     for (const email of ['a@gmail.com', 'A@DUOC.CL', 'a@profesor.duoc.cl']) expect(validateLoginEmail(email)).toBe('')
     expect(validateLoginEmail('')).toBe('Debe ingresar su correo electrónico')
@@ -25,53 +24,53 @@ describe('Login: validación y autenticación local compatible', () => {
     expect(validateLoginPassword('Abcdef1234')).toBe('Debe contener un símbolo: % & $ # / ( ) = " !')
     expect(validateLoginPassword('Abcd12_34#')).toBe('La contraseña contiene caracteres no permitidos')
   })
-  it('LOG-03 crea una sola vez el administrador académico original', () => {
-    service.initializeAdministrator(); service.initializeAdministrator()
-    expect(JSON.parse(mock.values.get(USERS_KEY)!).length).toBe(1)
-    expect(mock.storage.setItem).toHaveBeenCalledTimes(1)
+  beforeEach(() => { mock = createStorageMock() })
+  it('LOG-03 envía correo normalizado y contraseña a POST /auth/login sin token previo', async () => {
+    const api = createApiMock(() => authResponse())
+    await createLoginService(mock.storage, api).authenticate('MARIA@DUOC.CL', 'Cumbre2026#')
+    expect(api).toHaveBeenCalledOnceWith('/auth/login', { method: 'POST', auth: false, body: { correo: 'maria@duoc.cl', contrasena: 'Cumbre2026#' } })
   })
-  it('LOG-04 no cambia credenciales ni datos de un administrador existente', () => {
-    const user = { correo: 'ADMIN@DUOC.CL', contrasena: 'Otra2026##', tipoUsuario: 'Administrador', dato: 'conservar' }
-    mock.values.set(USERS_KEY, JSON.stringify([user]))
-    service.initializeAdministrator()
-    expect(JSON.parse(mock.values.get(USERS_KEY)!)).toEqual([user])
-    expect(service.authenticate('admin@duoc.cl', 'Admin2026#').status).toBe('incorrect')
-    expect(mock.storage.setItem).not.toHaveBeenCalled()
-  })
-  it('LOG-05 una validación fallida o contraseña incorrecta no reemplaza la sesión previa', () => {
-    mock.values.set(LOGIN_SESSION_KEY, 'sesión previa')
-    expect(service.authenticate('sin formato', 'Admin2026#').status).toBe('invalid')
-    expect(service.authenticate('admin@duoc.cl', 'Admin2025#').status).toBe('incorrect')
-    expect(mock.values.get(LOGIN_SESSION_KEY)).toBe('sesión previa')
-  })
-  it('LOG-06 autentica al administrador y guarda el formato de sesión sin contraseña', () => {
-    const result = service.authenticate('ADMIN@DUOC.CL', 'Admin2026#')
-    if (result.status !== 'success') { fail('Se esperaba autenticación'); return }
-    expect(result.destination).toBe('admin.html')
-    expect(JSON.parse(mock.values.get(LOGIN_SESSION_KEY)!)).toEqual({ run: '123456785', nombre: 'Claudio', apellidos: 'Cordova', correo: 'admin@duoc.cl', tipoUsuario: 'Administrador' })
-    expect(mock.values.get(LOGIN_SESSION_KEY)).not.toContain('contrasena')
-  })
-  it('LOG-07 respeta vendedor, cliente y perfil antiguo; reconstruye RUN heredado', () => {
-    for (const role of ['Vendedor', 'Cliente', undefined]) {
-      mock.values.set(USERS_KEY, JSON.stringify([{ correo: 'demo@duoc.cl', contrasena: 'Admin2026#', nombre: 'Demo', rutNumero: '1234567', digitoVerificador: 'k', tipoUsuario: role }]))
-      const result = service.authenticate('demo@duoc.cl', 'Admin2026#')
-      if (result.status !== 'success') { fail('Se esperaba autenticación'); return }
-      expect(result.session.run).toBe('1234567K')
-      expect(result.session.tipoUsuario).toBe(role ?? 'Cliente')
-      expect(result.destination).toBe(role === 'Vendedor' ? 'vendedor.html' : 'index.html')
-    }
-  })
-  it('LOG-08 un almacenamiento corrupto no se sustituye ni permite acceso', () => {
-    mock.values.set(USERS_KEY, '{corrupto')
-    expect(() => service.authenticate('admin@duoc.cl', 'Admin2026#')).toThrowError()
-    expect(mock.values.get(USERS_KEY)).toBe('{corrupto')
+  it('LOG-04 un 401 del servidor responde credenciales incorrectas sin guardar sesión', async () => {
+    const api = createApiMock(() => { throw new ApiError(401, 'Correo o contraseña incorrectos.') })
+    const result = await createLoginService(mock.storage, api).authenticate('maria@duoc.cl', 'Cumbre2026#')
+    expect(result.status).toBe('incorrect')
     expect(mock.values.has(LOGIN_SESSION_KEY)).toBeFalse()
   })
-  it('LOG-09 el fallo al guardar sesión impide informar acceso exitoso', () => {
-    service.initializeAdministrator()
+  it('LOG-05 datos con formato inválido no llegan al servidor ni reemplazan la sesión previa', async () => {
+    const api = createApiMock()
+    mock.values.set(LOGIN_SESSION_KEY, 'sesión previa')
+    expect((await createLoginService(mock.storage, api).authenticate('sin formato', 'Admin2026#')).status).toBe('invalid')
+    expect(api).not.toHaveBeenCalled()
+    expect(mock.values.get(LOGIN_SESSION_KEY)).toBe('sesión previa')
+  })
+  it('LOG-06 guarda los datos del usuario y su token JWT, nunca la contraseña', async () => {
+    const api = createApiMock(() => authResponse({ tipoUsuario: 'Administrador', roles: ['ROLE_ADMIN'] }))
+    const result = await createLoginService(mock.storage, api).authenticate('maria@duoc.cl', 'Cumbre2026#')
+    if (result.status !== 'success') { fail('Se esperaba autenticación'); return }
+    expect(result.destination).toBe('admin.html')
+    expect(JSON.parse(mock.values.get(LOGIN_SESSION_KEY)!)).toEqual({ run: '11111111-1', nombre: 'María', apellidos: 'Pérez Soto',
+      correo: 'maria@duoc.cl', tipoUsuario: 'Administrador', token: 'jwt-de-prueba' })
+    expect(mock.values.get(LOGIN_SESSION_KEY)).not.toContain('Cumbre2026#')
+  })
+  it('LOG-07 cada rol recibe su destino y un rol desconocido queda como Cliente', async () => {
+    for (const [role, destination] of [['Vendedor', 'vendedor.html'], ['Cliente', 'index.html'], ['Desconocido', 'index.html']]) {
+      const result = await createLoginService(mock.storage, createApiMock(() => authResponse({ tipoUsuario: role }))).authenticate('maria@duoc.cl', 'Cumbre2026#')
+      if (result.status !== 'success') { fail('Se esperaba autenticación'); return }
+      expect(result.destination).toBe(destination)
+      expect(result.session.tipoUsuario).toBe(role === 'Vendedor' ? 'Vendedor' : 'Cliente')
+    }
+  })
+  it('LOG-08 sin conexión con el servidor se propaga el error y no se crea sesión', async () => {
+    const api = createApiMock(() => { throw new ApiError(0, 'No se pudo conectar con el servidor.') })
+    await expectAsync(createLoginService(mock.storage, api).authenticate('maria@duoc.cl', 'Cumbre2026#')).toBeRejectedWithError(/conectar/)
+    expect(mock.values.has(LOGIN_SESSION_KEY)).toBeFalse()
+  })
+  it('LOG-09 una respuesta sin token o un fallo al guardar impiden informar acceso exitoso', async () => {
+    const noToken = createApiMock(() => authResponse({ token: '' }))
+    await expectAsync(createLoginService(mock.storage, noToken).authenticate('maria@duoc.cl', 'Cumbre2026#')).toBeRejected()
     mock.values.set(LOGIN_SESSION_KEY, 'anterior')
     mock.storage.setItem.and.throwError('Cuota agotada')
-    expect(() => service.authenticate('admin@duoc.cl', 'Admin2026#')).toThrowError()
+    await expectAsync(createLoginService(mock.storage, createApiMock(() => authResponse())).authenticate('maria@duoc.cl', 'Cumbre2026#')).toBeRejected()
     expect(mock.values.get(LOGIN_SESSION_KEY)).toBe('anterior')
   })
 })

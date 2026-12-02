@@ -4,12 +4,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Header from '../../src/components/Header'
 import Login from '../../src/pages/Login'
 import ThemeProvider from '../../src/theme/ThemeProvider'
-import { LOGIN_SESSION_KEY, USERS_KEY } from '../../src/services/loginService'
+import { LOGIN_SESSION_KEY } from '../../src/services/loginService'
 import { sessionState } from '../../src/services/sessionStore'
-import { createStorageMock } from './storageMock'
+import { authResponse, createStorageMock, jsonResponse } from './storageMock'
 
 describe('Header: sesión real, navegación y eventos de almacenamiento', () => {
-  const account = { run: '111111111', nombre: 'Amalia', apellidos: 'Pérez', correo: 'amalia@duoc.cl', tipoUsuario: 'Cliente', contrasena: 'Cumbre2026#' }
+  const account = { run: '11111111-1', nombre: 'Amalia', apellidos: 'Pérez', correo: 'amalia@duoc.cl', tipoUsuario: 'Cliente', token: 'jwt-de-prueba' }
+  const password = 'Cumbre2026#'
   let mock: ReturnType<typeof createStorageMock>
   let storage: ReturnType<typeof createStorageMock>['storage'] & { removeItem: jasmine.Spy }
   let container: HTMLDivElement
@@ -23,7 +24,8 @@ describe('Header: sesión real, navegación y eventos de almacenamiento', () => 
     storage = { ...mock.storage, removeItem: jasmine.createSpy('removeItem').and.callFake((key: string) => { mock.values.delete(key) }) }
     spyOnProperty(window, 'localStorage', 'get').and.returnValue(storage as unknown as Storage)
     mock.values.set('albedo:theme:guest', 'dark')
-    mock.values.set(USERS_KEY, JSON.stringify([account]))
+    // Login por defecto usa el cliente HTTP global: se simula la respuesta del backend en window.fetch.
+    spyOn(window, 'fetch').and.callFake(async () => jsonResponse(authResponse({ ...account })))
     previousTheme = document.documentElement.dataset.bsTheme
     previousScheme = document.documentElement.style.colorScheme
     redirect = jasmine.createSpy('redirectLegacy')
@@ -69,8 +71,8 @@ describe('Header: sesión real, navegación y eventos de almacenamiento', () => 
   })
   it('SUI-02 Login por defecto guarda y actualiza Header inmediatamente antes de redirigir', async () => {
     await mount('/login.html'); jasmine.clock().install()
-    input('correoLogin', account.correo); input('contrasenaLogin', account.contrasena)
-    act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    input('correoLogin', account.correo); input('contrasenaLogin', password)
+    await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     expect(JSON.parse(mock.values.get(LOGIN_SESSION_KEY)!).nombre).toBe(account.nombre)
     expect(header().textContent).toContain('Hola, ' + account.nombre)
     expect(header().querySelector('a[href="/login.html"]')).toBeNull()
@@ -82,13 +84,11 @@ describe('Header: sesión real, navegación y eventos de almacenamiento', () => 
   it('SUI-03 logout vuelve a visitante sin borrar datos y mantiene tema y contador', async () => {
     mock.values.set(LOGIN_SESSION_KEY, JSON.stringify(account))
     for (const key of ['carritoAlbedo', 'ordenesAlbedo']) mock.values.set(key, 'conservar')
-    const savedUsers = mock.values.get(USERS_KEY)
     await mount(); act(() => logoutButton().click())
     expect(header().textContent).not.toContain('Hola, ')
     expect(header().querySelector('a[href="/login.html"]')).not.toBeNull()
     expect(header().querySelector('a[href="/registro.html"]')).not.toBeNull()
     expect(storage.removeItem).toHaveBeenCalledOnceWith(LOGIN_SESSION_KEY)
-    expect(mock.values.get(USERS_KEY)).toBe(savedUsers)
     for (const key of ['carritoAlbedo', 'ordenesAlbedo']) expect(mock.values.get(key)).toBe('conservar')
     expect(mock.values.get('albedo:theme:guest')).toBe('dark')
     expect(document.documentElement.dataset.bsTheme).toBe('dark')
@@ -137,7 +137,7 @@ describe('Header: sesión real, navegación y eventos de almacenamiento', () => 
   it('SUI-08 logout de otra pestaña cancela una redirección de Login pendiente', async () => {
     await mount('/login.html'); jasmine.clock().install()
     input('correoLogin', 'admin@duoc.cl'); input('contrasenaLogin', 'Admin2026#')
-    act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     mock.values.delete(LOGIN_SESSION_KEY); storageEvent(LOGIN_SESSION_KEY)
     act(() => jasmine.clock().tick(700))
     expect(redirect).not.toHaveBeenCalled()

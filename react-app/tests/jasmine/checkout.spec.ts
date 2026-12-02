@@ -1,114 +1,94 @@
 import { CART_KEY, createCartRepository } from '../../src/services/cartRepository'
-import { createCheckoutService, ORDERS_KEY, SESSION_KEY } from '../../src/services/checkoutService'
-import { cartItem, createStorageMock } from './storageMock'
+import { createCheckoutService, orderFromApi } from '../../src/services/checkoutService'
+import { emptyDelivery, type Delivery } from '../../src/services/commerceService'
+import { ApiError } from '../../src/services/api'
+import { cartItem, createApiMock, createStorageMock } from './storageMock'
 
-describe('Checkout: pago simulado y órdenes compatibles', () => {
+export const boletaApi = {
+  id: 1, numeroOrden: 'ORD-0001', fecha: '2026-11-04T12:00:00Z', estado: 'Pendiente', total: 179970.0,
+  cliente: { run: '11111111-1', nombre: 'María', apellidos: 'Pérez Soto', correo: 'maria@duoc.cl' },
+  entrega: { metodo: 'retiro', nombre: 'María', apellidos: 'Pérez', correo: 'maria@duoc.cl', telefono: '912345678',
+    region: null, comuna: null, calle: null, numero: null, unidad: null },
+  productos: [
+    { id: 'chaqueta-cordillera', nombre: 'Chaqueta Cordillera', color: 'Negro', cantidad: 2, precio: 59990.0, subtotal: 119980.0 },
+    { id: 'chaqueta-cordillera', nombre: 'Chaqueta Cordillera', color: 'Naranja', cantidad: 1, precio: 59990.0, subtotal: 59990.0 },
+  ],
+}
+
+describe('Checkout: compra registrada en el backend (pago simulado)', () => {
+  const retiro: Delivery = { ...emptyDelivery, nombre: 'María', apellidos: 'Pérez', correo: 'maria@duoc.cl', telefono: '912345678', metodo: 'retiro' }
   let mock: ReturnType<typeof createStorageMock>
   let cart: ReturnType<typeof createCartRepository>
+  let api: ReturnType<typeof createApiMock>
   let checkout: ReturnType<typeof createCheckoutService>
   beforeEach(() => {
     mock = createStorageMock()
     cart = createCartRepository(mock.storage)
-    const now = jasmine.createSpy('now').and.returnValue(new Date('2026-11-04T12:00:00Z'))
-    checkout = createCheckoutService(mock.storage, cart, now)
+    api = createApiMock(() => boletaApi)
+    checkout = createCheckoutService(api, cart)
   })
 
-  it('PAG-01 un carrito vacío impide registrar una compra', () => {
-    expect(() => checkout.pay('aprobado', 'vacio')).toThrowError(/Agrega productos/)
-    expect(mock.storage.setItem).not.toHaveBeenCalled()
+  it('PAG-01 un carrito vacío impide comprar y no llama al servidor', async () => {
+    await expectAsync(checkout.pay('aprobado', retiro)).toBeRejectedWithError(/Agrega productos/)
+    expect(api).not.toHaveBeenCalled()
   })
-  it('PAG-02 rechazar conserva exactamente productos y cantidades sin registrar orden', () => {
+  it('PAG-02 rechazar conserva exactamente el carrito y no registra orden', async () => {
     cart.add({ ...cartItem, cantidad: 2 })
     const saved = mock.values.get(CART_KEY)
-    mock.storage.setItem.calls.reset()
-    expect(checkout.pay('rechazado', 'rechazo').status).toBe('rechazado')
+    expect((await checkout.pay('rechazado', retiro)).status).toBe('rechazado')
     expect(mock.values.get(CART_KEY)).toBe(saved)
-    expect(mock.values.has(ORDERS_KEY)).toBeFalse()
-    expect(mock.storage.setItem).not.toHaveBeenCalled()
+    expect(api).not.toHaveBeenCalled()
   })
-  it('PAG-03 aprobar guarda variantes, subtotales, total y fecha antes de vaciar', () => {
+  it('PAG-03 aprobar envía solo producto, color y cantidad; el total lo calcula el servidor', async () => {
     cart.add({ ...cartItem, cantidad: 2 }); cart.add({ ...cartItem, color: 'Naranja' })
-    mock.storage.setItem.calls.reset()
-    const response = checkout.pay('aprobado', 'compra')
+    const response = await checkout.pay('aprobado', retiro)
     if (response.status !== 'aprobado') { fail('Se esperaba aprobación'); return }
+    const [path, request] = api.calls.argsFor(0) as [string, { method: string; body: { items: unknown[] } }]
+    expect(path).toBe('/boletas'); expect(request.method).toBe('POST')
+    expect(request.body.items).toEqual([
+      { productoId: 'chaqueta-cordillera', color: 'Negro', cantidad: 2 },
+      { productoId: 'chaqueta-cordillera', color: 'Naranja', cantidad: 1 },
+    ])
     expect(response.order.numeroOrden).toBe('ORD-0001')
-    expect(response.order.fecha).toBe('2026-11-04T12:00:00.000Z')
-    expect(response.order.estado).toBe('Pendiente')
+    expect(response.order.total).toBe(179970)
     expect(response.order.productos.map((item) => item.subtotal)).toEqual([119980, 59990])
-    expect(response.order.productos.map((item) => item.color)).toEqual(['Negro', 'Naranja'])
-    expect(response.order.total).toBe(179970)
-    expect(response.cartCleared).toBeTrue()
     expect(cart.list()).toEqual([])
-    expect(mock.storage.setItem.calls.argsFor(0)[0]).toBe(ORDERS_KEY)
-    expect(mock.storage.setItem.calls.argsFor(1)).toEqual([CART_KEY, '[]'])
   })
-  it('PAG-04 conserva órdenes anteriores y genera el siguiente número', () => {
-    const oldOrder = { id: 'anterior', numeroOrden: 'ORD-0042', datoAnterior: 'conservar' }
-    mock.values.set(ORDERS_KEY, JSON.stringify([oldOrder]))
+  it('PAG-04 domicilio envía la dirección; retiro no la envía', async () => {
     cart.add(cartItem)
-    const response = checkout.pay('aprobado', 'correlativo')
-    if (response.status !== 'aprobado') { fail('Se esperaba aprobación'); return }
-    expect(response.order.numeroOrden).toBe('ORD-0043')
-    expect(JSON.parse(mock.values.get(ORDERS_KEY)!)[0]).toEqual(oldOrder)
+    await checkout.pay('aprobado', { ...retiro, metodo: 'domicilio', region: 'Biobío', comuna: 'Concepción', calle: 'Avenida Los Carrera', numero: '1234' })
+    expect((api.calls.argsFor(0)[1] as { body: { entrega: Record<string, string> } }).body.entrega).toEqual(jasmine.objectContaining({ metodo: 'domicilio', region: 'Biobío', calle: 'Avenida Los Carrera', numero: '1234' }))
+    cart.add(cartItem)
+    await checkout.pay('aprobado', retiro)
+    expect('region' in (api.calls.argsFor(1)[1] as { body: { entrega: object } }).body.entrega).toBeFalse()
   })
-  it('PAG-05 utiliza la sesión original sin cambiar sus datos', () => {
-    const session = JSON.stringify({ nombre: 'Cliente', apellidos: 'Académico', correo: 'prueba@example.test', run: 'demo' })
-    mock.values.set(SESSION_KEY, session)
+  it('PAG-05 stock insuficiente (409) conserva el carrito y propaga el mensaje', async () => {
+    api.and.callFake(async () => { throw new ApiError(409, 'No hay stock suficiente de Chaqueta Cordillera.') })
     cart.add(cartItem)
-    const response = checkout.pay('aprobado', 'sesion')
-    if (response.status !== 'aprobado') { fail('Se esperaba aprobación'); return }
-    expect(response.order.cliente.correo).toBe('prueba@example.test')
-    expect(mock.values.get(SESSION_KEY)).toBe(session)
-  })
-  it('PAG-06 ejecutar dos veces el mismo intento no duplica la orden', () => {
-    cart.add(cartItem)
-    checkout.pay('aprobado', 'mismo-intento')
-    checkout.pay('aprobado', 'mismo-intento')
-    expect(JSON.parse(mock.values.get(ORDERS_KEY)!).length).toBe(1)
-  })
-  it('PAG-07 fallar al guardar una orden conserva el carrito y las órdenes anteriores', () => {
-    cart.add(cartItem)
-    mock.values.set(ORDERS_KEY, '[]')
-    mock.storage.setItem.and.callFake((key, value) => {
-      if (key === ORDERS_KEY) throw new Error('Cuota agotada')
-      mock.values.set(key, value)
-    })
-    expect(() => checkout.pay('aprobado', 'fallo-orden')).toThrowError()
-    expect(cart.list()).toEqual([cartItem])
-    expect(mock.values.get(ORDERS_KEY)).toBe('[]')
-  })
-  it('PAG-08 recuperar una limpieza fallida tras recargar no crea otra orden', () => {
-    cart.add(cartItem)
-    mock.storage.setItem.and.callFake((key, value) => {
-      if (key === CART_KEY) throw new Error('No se pudo vaciar')
-      mock.values.set(key, value)
-    })
-    const first = checkout.pay('aprobado', 'antes-recarga')
-    if (first.status !== 'aprobado') { fail('Se esperaba aprobación guardada'); return }
-    expect(first.cartCleared).toBeFalse()
-    expect(first.warning).not.toBe('')
-    mock.storage.setItem.and.callFake((key, value) => { mock.values.set(key, value) })
-    const reloaded = createCheckoutService(mock.storage, createCartRepository(mock.storage))
-    const second = reloaded.pay('aprobado', 'despues-recarga')
-    if (second.status !== 'aprobado') { fail('Se esperaba recuperación'); return }
-    expect(second.order.id).toBe(first.order.id)
-    expect(second.cartCleared).toBeTrue()
-    expect(JSON.parse(mock.values.get(ORDERS_KEY)!).length).toBe(1)
-  })
-  it('PAG-09 órdenes corruptas bloquean la compra sin sobrescribirlas', () => {
-    cart.add(cartItem)
-    mock.values.set(ORDERS_KEY, '{corrupto')
-    expect(() => checkout.pay('aprobado', 'datos-invalidos')).toThrowError()
-    expect(mock.values.get(ORDERS_KEY)).toBe('{corrupto')
+    await expectAsync(checkout.pay('aprobado', retiro)).toBeRejectedWithError(/stock suficiente/)
     expect(cart.list()).toEqual([cartItem])
   })
-  it('PAG-10 después de un rechazo se puede aprobar sin perder las cantidades', () => {
-    cart.add({ ...cartItem, cantidad: 3 })
-    checkout.pay('rechazado', 'reintento')
-    const response = checkout.pay('aprobado', 'reintento')
+  it('PAG-06 datos de entrega inválidos se rechazan antes de llamar al servidor', async () => {
+    cart.add(cartItem)
+    await expectAsync(checkout.pay('aprobado', emptyDelivery)).toBeRejected()
+    await expectAsync(checkout.pay('azar' as 'aprobado', retiro)).toBeRejected()
+    expect(api).not.toHaveBeenCalled()
+  })
+  it('PAG-07 si no se puede vaciar el carrito la compra queda registrada con una advertencia', async () => {
+    cart.add(cartItem)
+    mock.storage.setItem.and.throwError('No se pudo vaciar')
+    const response = await checkout.pay('aprobado', retiro)
     if (response.status !== 'aprobado') { fail('Se esperaba aprobación'); return }
-    expect(response.order.total).toBe(179970)
-    expect(response.order.productos[0].cantidad).toBe(3)
-    expect(JSON.parse(mock.values.get(ORDERS_KEY)!).length).toBe(1)
+    expect(response.warning).toContain('quedó registrada')
+    expect(api).toHaveBeenCalledTimes(1)
+  })
+  it('PAG-08 convierte la boleta del backend al modelo de orden con fecha legible', () => {
+    const order = orderFromApi(boletaApi)
+    expect(order.id).toBe('1')
+    expect(order.cliente.correo).toBe('maria@duoc.cl')
+    expect(order.entrega?.metodo).toBe('retiro')
+    expect(order.entrega?.calle).toBe('')
+    expect(order.fechaTexto).not.toBe('')
+    expect(() => orderFromApi(null)).toThrowError()
   })
 })
