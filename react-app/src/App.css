@@ -1,0 +1,112 @@
+.cabecera-tienda {
+  position: relative; z-index: 100; width: 100%;
+  background: var(--albedo-bg); border-top: 5px solid #17191b;
+}
+.cabecera-superior {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: 20px; min-height: 90px;
+  padding: 14px 5%; border-bottom: 1px solid var(--albedo-divider);
+}
+.marca { display: flex; justify-content: center; text-decoration: none; }
+/* Mismas medidas y ajuste que .marca img en Sitio Old/estilos.css. */
+.marca img { display: block; width: 165px; height: 56px; object-fit: contain; }
+/* Fondo legible sin modificar ni filtrar la imagen original. */
+[data-bs-theme='dark'] .marca { background: #ffffff; }
+.enlaces-principales {
+  display: flex; align-items: center; justify-content: flex-end;
+  flex-wrap: wrap; gap: 8px 28px; min-width: 0;
+}
+.enlaces-principales a {
+  position: relative; padding: 13px 0; color: var(--albedo-text);
+  font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none;
+}
+.enlaces-principales a::after {
+  content: ''; position: absolute; left: 0; bottom: 5px;
+  width: 0; height: 2px; background: var(--albedo-link);
+}
+.enlaces-principales a:hover::after,
+.enlaces-principales a[aria-current='page']::after { width: 100%; }
+.carrito-contador {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px;
+  border-radius: 50%; color: #ffffff; background: var(--albedo-accent);
+  font-size: 10px; font-weight: 700;
+}
+.header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.theme-control { display: flex; }
+.theme-toggle, .header-menu-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; flex: 0 0 44px; padding: 10px; border: 1px solid transparent;
+  border-radius: 4px; background: var(--albedo-bg); color: var(--albedo-text);
+  font-size: 12px; font-weight: 600;
+}
+.theme-toggle:hover { background: var(--albedo-surface); }
+.theme-toggle[aria-pressed='true'] { border-color: var(--albedo-link); }
+.header-menu-toggle { display: none; }
+.header-menu-toggle:hover { background: var(--albedo-surface); }
+.menu-categorias {
+  position: relative; display: flex; align-items: stretch; justify-content: center;
+  gap: 70px; width: 100%; min-height: 58px; padding: 0 6%;
+  background: var(--albedo-bg); border-bottom: 1px solid var(--albedo-divider);
+}
+.categoria-acciones { display: flex; align-items: center; height: 100%; width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--albedo-text); font: inherit; text-align: inherit; cursor: pointer; }
+.mega-enlace {
+  display: flex; align-items: center; min-height: 58px; padding: 15px 3px;
+  color: var(--albedo-text); font-size: 11px; font-weight: 700;
+  letter-spacing: .8px; text-decoration: none;
+}
+.mega-enlace:hover { color: var(--albedo-link); }
+.mega-item { position: relative; min-width: 0; }
+.mega-panel[hidden] { display: none !important; }
+.mega-panel {
+  position: absolute; top: 100%; left: 50%; width: min(280px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  max-height: 70svh; overflow-y: auto;
+  background: var(--albedo-menu); border-bottom: 1px solid var(--albedo-divider);
+  box-shadow: var(--albedo-shadow);
+}
+.mega-item:first-child .mega-panel { left: 0; transform: none; }
+.mega-item:last-child .mega-panel { left: auto; right: 0; transform: none; }
+.mega-menu-grid { --bs-gutter-x: 0; --bs-gutter-y: 0; width: 100%; margin: 0; padding: 18px 20px 20px; }
+.mega-menu-columna { min-width: 0; overflow-wrap: break-word; }
+.mega-menu-columna { display: flex; flex-direction: column; align-items: flex-start; }
+.mega-menu-columna h2 { margin: 0 0 14px; color: var(--albedo-text); font-size: 14px; font-weight: 800; }
+.mega-menu-columna a { width: 100%; padding: 5px 0; color: var(--albedo-text); font-size: 13px; text-decoration: none; }
+.mega-menu-columna a:hover { color: var(--albedo-link); text-decoration: underline; }
+.mega-menu-columna .mega-ver-todo { margin-top: 10px; font-weight: 700; }
+.contenido-tienda { flex: 1; min-width: 0; max-width: var(--albedo-content-width); padding: clamp(2rem, 5vw, 4rem) 5%; }
+.contenido-tienda h1 { margin: 0 0 16px; }
+.pie { margin-top: auto; padding: var(--albedo-space-12) 6%; color: var(--albedo-footer-text); background: var(--albedo-footer-bg); border-top: 1px solid var(--albedo-divider); }
+.pie p { margin: 6px 0; font-size: 12px; }
+.pie .pie-marca { font-size: 16px; font-weight: 700; letter-spacing: 2.5px; }
+.skip-link { position: absolute; top: 0; left: 16px; transform: translateY(-200%); padding: 12px; background: var(--albedo-bg); color: var(--albedo-text); z-index: 101; }
+.skip-link:focus { transform: translateY(0); }
+@media (max-width: 1200px) {
+  .cabecera-superior { padding-inline: 4%; gap: 16px; }
+  .enlaces-principales { gap: 6px 20px; }
+  .enlaces-principales a { font-size: 12px; }
+}
+@media (max-width: 900px) {
+  .menu-categorias { gap: 25px; }
+}
+@media (max-width: 700px) {
+  .cabecera-superior { grid-template-columns: auto minmax(0, 1fr); gap: 12px; min-height: auto; padding: 14px 16px 16px; }
+  .marca { grid-column: 1; grid-row: 1; justify-self: start; }
+  .header-actions { grid-column: 2; grid-row: 1; justify-self: end; }
+  .header-menu-toggle { display: inline-flex; }
+  .enlaces-principales { display: none; grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: 480px; justify-self: center; gap: 2px 12px; }
+  .enlaces-principales.is-open { display: grid; }
+  .enlaces-principales a { display: flex; justify-content: center; padding: 10px 4px; font-size: 11px; white-space: normal; text-align: center; }
+  .menu-categorias { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; min-height: auto; padding: 0 10px; }
+  .mega-item { min-width: 0; }
+  .categoria-acciones { justify-content: center; }
+  .mega-enlace { min-width: 0; min-height: 44px; justify-content: center; padding: 8px 4px; font-size: 12px; line-height: 1.35; letter-spacing: .3px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  .mega-item { position: static; }
+  .menu-categorias .mega-panel { left: 50%; right: auto; transform: translateX(-50%); }
+  .mega-panel { max-height: 55svh; }
+}
+@media (max-width: 480px) {
+  .menu-categorias { grid-template-columns: minmax(0, 1fr); }
+  .mega-enlace { justify-content: flex-start; padding-inline: 8px; font-size: 13px; text-align: left; }
+  .categoria-acciones { justify-content: flex-start; }
+}

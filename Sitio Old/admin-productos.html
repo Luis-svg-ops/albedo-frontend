@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>ALBEDO Outdoor | Administración de productos</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <link
+        rel="stylesheet"
+        href="admin.css"
+    >
+
+    <script src="admin-seguridad.js"></script>
+
+    <link rel="icon" type="image/png" href="img/logo-albedo.png">
+</head>
+
+
+<body>
+
+
+    <div class="admin-layout">
+
+
+        <aside class="admin-sidebar">
+
+
+            <div class="admin-marca">
+
+                <a href="index.html">
+
+                    <img
+                        src="img/logo-albedo.png"
+                        alt="ALBEDO Outdoor"
+                    >
+
+                </a>
+
+                <span>
+                    ADMINISTRACIÓN
+                </span>
+
+            </div>
+
+
+            <nav
+                class="admin-menu"
+                aria-label="Menú de administración"
+            >
+
+                <a href="admin.html">
+                    Inicio
+                </a>
+
+                <a
+                    class="activo"
+                    href="admin-productos.html"
+                >
+                    Productos
+                </a>
+
+                <a href="admin-usuarios.html">
+                    Usuarios
+                </a>
+
+                <a href="admin-ordenes.html">
+                    Órdenes
+                </a>
+
+            </nav>
+
+
+            <div class="admin-sidebar-inferior">
+
+                <a href="index.html">
+                    ← Volver a la tienda
+                </a>
+
+            </div>
+
+
+        </aside>
+
+
+
+        <div class="admin-contenido">
+
+
+            <header class="admin-cabecera">
+
+
+                <div>
+
+                    <p class="admin-etiqueta">
+                        ALBEDO OUTDOOR
+                    </p>
+
+                    <h1>
+                        Administración de productos
+                    </h1>
+
+                </div>
+
+
+                <div class="admin-usuario">
+
+                    <span
+                        class="admin-usuario-icono"
+                        id="adminInicial"
+                    >
+                        A
+                    </span>
+
+                    <div>
+
+                        <strong id="adminNombre">
+                            Administrador
+                        </strong>
+
+                        <small id="adminPerfil">
+                            Administrador
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+            </header>
+
+
+
+            <main>
+
+
+                <section
+                    class="admin-bienvenida"
+                    aria-labelledby="titulo-productos-admin"
+                >
+
+
+                    <div>
+
+                        <p class="admin-etiqueta">
+                            MANTENEDOR
+                        </p>
+
+
+                        <h2 id="titulo-productos-admin">
+                            Productos
+                        </h2>
+
+
+                        <p>
+                            Desde esta vista podrás listar,
+                            crear y editar los productos
+                            disponibles en ALBEDO Outdoor.
+                        </p>
+
+                    </div>
+
+
+                </section>
+
+
+
+                <section
+                    class="admin-seccion"
+                    aria-labelledby="titulo-formulario-producto"
+                >
+
+
+                    <div class="admin-seccion-encabezado">
+
+                        <div>
+
+                            <p class="admin-etiqueta">
+                                GESTIÓN
+                            </p>
+
+
+                            <h2 id="titulo-formulario-producto">
+                                Nuevo producto
+                            </h2>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="admin-tarjeta">
+
+
+                        <form
+                            id="formularioProducto"
+                            novalidate
+                        >
+
+
+                            <input
+                                type="hidden"
+                                id="modoEdicion"
+                                value=""
+                            >
+
+
+
+                            <div class="row g-4">
+
+
+                                <div class="col-12 col-md-6">
+
+                                    <label
+                                        for="codigoProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Código producto
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="codigoProducto"
+                                        name="codigoProducto"
+                                        minlength="3"
+                                        autocomplete="off"
+                                        placeholder="Ej: CHA001"
+                                    >
+
+                                    <div id="feedbackCodigoProducto"></div>
+
+                                    <div class="form-text">
+                                        Requerido. Mínimo 3 caracteres.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12 col-md-6">
+
+                                    <label
+                                        for="nombreProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Nombre
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="nombreProducto"
+                                        name="nombreProducto"
+                                        maxlength="100"
+                                        autocomplete="off"
+                                        placeholder="Ej: Chaqueta Cordillera"
+                                    >
+
+                                    <div id="feedbackNombreProducto"></div>
+
+                                    <div class="form-text">
+                                        Requerido. Máximo 100 caracteres.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12">
+
+                                    <label
+                                        for="descripcionProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Descripción
+                                    </label>
+
+                                    <textarea
+                                        class="form-control"
+                                        id="descripcionProducto"
+                                        name="descripcionProducto"
+                                        rows="4"
+                                        maxlength="500"
+                                        placeholder="Descripción del producto"
+                                    ></textarea>
+
+                                    <div id="feedbackDescripcionProducto"></div>
+
+                                    <div class="form-text">
+                                        Campo opcional. Máximo 500 caracteres.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12 col-md-6">
+
+                                    <label
+                                        for="precioProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Precio
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        inputmode="decimal"
+                                        class="form-control"
+                                        id="precioProducto"
+                                        name="precioProducto"
+                                        autocomplete="off"
+                                        placeholder="Ej: 59990 o 59990,50"
+                                    >
+
+                                    <div id="feedbackPrecioProducto"></div>
+
+                                    <div class="form-text">
+                                        Requerido. Solo números. Puede ser 0 y admite decimales.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12 col-md-6">
+
+                                    <label
+                                        for="stockProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Stock
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        inputmode="numeric"
+                                        class="form-control"
+                                        id="stockProducto"
+                                        name="stockProducto"
+                                        autocomplete="off"
+                                        placeholder="Ej: 20"
+                                    >
+
+                                    <div id="feedbackStockProducto"></div>
+
+                                    <div class="form-text">
+                                        Requerido. Solo números enteros desde 0.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12 col-md-6">
+
+                                    <label
+                                        for="stockCriticoProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Stock crítico
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        inputmode="numeric"
+                                        class="form-control"
+                                        id="stockCriticoProducto"
+                                        name="stockCriticoProducto"
+                                        autocomplete="off"
+                                        placeholder="Ej: 5"
+                                    >
+
+                                    <div id="feedbackStockCriticoProducto"></div>
+
+                                    <div class="form-text">
+                                        Opcional. Solo números enteros desde 0.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12 col-md-6">
+
+                                    <label
+                                        for="categoriaProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Categoría
+                                    </label>
+
+                                    <select
+                                        class="form-select"
+                                        id="categoriaProducto"
+                                        name="categoriaProducto"
+                                    >
+
+                                        <option value="">
+                                            Selecciona una categoría
+                                        </option>
+
+                                        <option value="Chaquetas">
+                                            Chaquetas
+                                        </option>
+
+                                        <option value="Polerones y polar">
+                                            Polerones y polar
+                                        </option>
+
+                                        <option value="Pantalones">
+                                            Pantalones
+                                        </option>
+
+                                    </select>
+
+                                    <div id="feedbackCategoriaProducto"></div>
+
+                                    <div class="form-text">
+                                        Campo requerido.
+                                    </div>
+
+                                </div>
+
+
+
+                                <div class="col-12">
+
+                                    <label
+                                        for="imagenProducto"
+                                        class="form-label fw-semibold"
+                                    >
+                                        Ruta de imagen
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="imagenProducto"
+                                        name="imagenProducto"
+                                        maxlength="250"
+                                        autocomplete="off"
+                                        placeholder="Ej: img/chaqueta-cordillera.png"
+                                    >
+
+                                    <div id="feedbackImagenProducto"></div>
+
+                                    <div class="form-text">
+                                        Campo opcional. Puedes utilizar
+                                        una imagen existente dentro de
+                                        la carpeta img.
+                                    </div>
+
+                                </div>
+
+
+                            </div>
+
+
+
+                            <div
+                                id="mensajeProducto"
+                                role="alert"
+                            ></div>
+
+
+
+                            <div class="d-flex flex-wrap gap-2 mt-4">
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-dark px-4"
+                                    id="botonGuardarProducto"
+                                >
+                                    Guardar producto
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary px-4"
+                                    id="botonCancelarEdicion"
+                                    style="display: none;"
+                                >
+                                    Cancelar edición
+                                </button>
+
+                            </div>
+
+
+                        </form>
+
+
+                    </div>
+
+
+                </section>
+
+
+
+                <section
+                    class="admin-seccion"
+                    aria-labelledby="titulo-listado-productos"
+                >
+
+
+                    <div class="admin-seccion-encabezado">
+
+                        <div>
+
+                            <p class="admin-etiqueta">
+                                CATÁLOGO
+                            </p>
+
+                            <h2 id="titulo-listado-productos">
+                                Productos registrados
+                            </h2>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="admin-tarjeta">
+
+
+                        <div class="table-responsive">
+
+
+                            <table
+                                class="table align-middle"
+                                id="tablaProductos"
+                            >
+
+
+                                <thead>
+
+                                    <tr>
+
+                                        <th>
+                                            Código
+                                        </th>
+
+                                        <th>
+                                            Producto
+                                        </th>
+
+                                        <th>
+                                            Categoría
+                                        </th>
+
+                                        <th>
+                                            Precio
+                                        </th>
+
+                                        <th>
+                                            Stock
+                                        </th>
+
+                                        <th>
+                                            Stock crítico
+                                        </th>
+
+                                        <th>
+                                            Acción
+                                        </th>
+
+                                    </tr>
+
+                                </thead>
+
+
+                                <tbody id="listaProductosAdmin">
+
+                                    <tr>
+
+                                        <td
+                                            colspan="7"
+                                            class="text-secondary text-center py-4"
+                                        >
+                                            Cargando productos...
+                                        </td>
+
+                                    </tr>
+
+                                </tbody>
+
+
+                            </table>
+
+
+                        </div>
+
+
+                    </div>
+
+
+                </section>
+
+
+            </main>
+
+
+        </div>
+
+
+    </div>
+
+
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    ></script>
+
+    <script src="productos.js"></script>
+
+    <script src="admin-productos.js"></script>
+
+
+</body>
+
+</html>

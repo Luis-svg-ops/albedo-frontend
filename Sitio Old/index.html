@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>ALBEDO Outdoor | Inicio</title>
+
+
+    <!-- BOOTSTRAP -->
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+
+    <!-- ESTILOS ALBEDO -->
+
+    <link
+        rel="stylesheet"
+        href="estilos.css"
+    >
+
+    <link rel="icon" type="image/png" href="img/logo-albedo.png">
+</head>
+
+
+<body>
+
+
+    <!-- ==================================================
+         CABECERA
+         ================================================== -->
+
+    <header class="cabecera-tienda">
+
+
+        <div class="cabecera-superior">
+
+
+            <div class="espacio-cabecera"></div>
+
+
+            <a
+                class="marca"
+                href="index.html"
+                aria-label="ALBEDO Outdoor, inicio"
+            >
+
+                <img
+                    src="img/logo-albedo.png"
+                    alt="ALBEDO Outdoor"
+                >
+
+            </a>
+
+
+            <nav
+                class="enlaces-principales"
+                aria-label="Navegación principal"
+            >
+
+                <a
+                    href="index.html"
+                    aria-current="page"
+                >
+                    Inicio
+                </a>
+
+
+                <a href="productos.html">
+                    Productos
+                </a>
+
+
+                <a href="nosotros.html">
+                    Nosotros
+                </a>
+
+
+                <a href="blog.html">
+                    Blog
+                </a>
+
+
+                <a href="contacto.html">
+                    Contacto
+                </a>
+
+
+                <a href="carrito.html">
+
+                    Carrito
+
+                    <span
+                        class="carrito-contador"
+                        id="contadorCarrito"
+                    >
+                        0
+                    </span>
+
+                </a>
+
+
+                <a href="login.html">
+                    Iniciar sesión
+                </a>
+
+
+                <a href="registro.html">
+                    Registrarse
+                </a>
+
+            </nav>
+
+
+        </div>
+
+
+
+        <!-- ==================================================
+             MENÚ DE CATEGORÍAS
+             ================================================== -->
+
+        <nav
+            class="menu-categorias"
+            aria-label="Categorías de productos"
+        >
+
+            <!-- CHAQUETAS -->
+            <div class="mega-item">
+                <button class="mega-enlace categoria-acciones" type="button" aria-expanded="false" aria-controls="menu-chaquetas">CHAQUETAS</button>
+                <div class="mega-panel" id="menu-chaquetas" hidden>
+                    <div class="mega-menu-grid mega-menu-grid--categoria">
+                        <div class="mega-menu-columna">
+                            <h3>CHAQUETAS</h3>
+                            <a href="producto-detalle.html?id=chaqueta-cordillera">Chaqueta Cordillera</a>
+                            <a href="producto-detalle.html?id=chaqueta-andes">Chaqueta Andes</a>
+                            <a href="producto-detalle.html?id=chaqueta-patagonia">Chaqueta Patagonia</a>
+                            <a href="producto-detalle.html?id=chaqueta-aconcagua">Chaqueta Aconcagua</a>
+                            <a href="producto-detalle.html?id=chaqueta-atacama">Chaqueta Atacama</a>
+                            <a class="mega-ver-todo" href="/productos.html#chaquetas">Ver todas las chaquetas</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POLERONES Y POLAR -->
+            <div class="mega-item">
+                <button class="mega-enlace categoria-acciones" type="button" aria-expanded="false" aria-controls="menu-polar">POLERONES Y POLAR</button>
+                <div class="mega-panel" id="menu-polar" hidden>
+                    <div class="mega-menu-grid mega-menu-grid--categoria">
+                        <div class="mega-menu-columna">
+                            <h3>POLERONES Y POLAR</h3>
+                            <a href="producto-detalle.html?id=polar-sendero">Polar Sendero</a>
+                            <a href="producto-detalle.html?id=polar-andes">Polar Andes</a>
+                            <a href="producto-detalle.html?id=polar-patagonia">Polar Patagonia</a>
+                            <a href="producto-detalle.html?id=polar-atacama">Polar Atacama</a>
+                            <a href="producto-detalle.html?id=polar-volcan">Polar Volcán</a>
+                            <a class="mega-ver-todo" href="/productos.html#polar">Ver todos los polares</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANTALONES -->
+            <div class="mega-item">
+                <button class="mega-enlace categoria-acciones" type="button" aria-expanded="false" aria-controls="menu-pantalones">PANTALONES</button>
+                <div class="mega-panel" id="menu-pantalones" hidden>
+                    <div class="mega-menu-grid mega-menu-grid--categoria">
+                        <div class="mega-menu-columna">
+                            <h3>PANTALONES</h3>
+                            <a href="producto-detalle.html?id=pantalon-cumbre">Pantalón Cumbre</a>
+                            <a href="producto-detalle.html?id=pantalon-andes">Pantalón Andes</a>
+                            <a href="producto-detalle.html?id=pantalon-patagonia">Pantalón Patagonia</a>
+                            <a href="producto-detalle.html?id=pantalon-fiordo">Pantalón Fiordo</a>
+                            <a href="producto-detalle.html?id=pantalon-atacama">Pantalón Atacama</a>
+                            <a class="mega-ver-todo" href="/productos.html#pantalones">Ver todos los pantalones</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </nav>
+
+
+    </header>
+
+
+
+    <!-- ==================================================
+         CONTENIDO PRINCIPAL
+         ================================================== -->
+
+    <main>
+
+
+        <!-- ==================================================
+             PORTADA
+             ================================================== -->
+
+        <section
+            class="portada"
+            aria-labelledby="bienvenida"
+        >
+
+
+            <img
+                class="portada-imagen"
+                src="img/portada-albedo.png"
+                alt="Excursionista frente a una cordillera nevada"
+            >
+
+
+            <div class="portada-contenido">
+
+
+                <p class="etiqueta portada-etiqueta">
+                    ALBEDO OUTDOOR
+                </p>
+
+
+                <h1 id="bienvenida">
+
+                    Comienza hoy
+
+                    <br>
+
+                    tu aventura
+
+                </h1>
+
+
+                <p class="descripcion">
+
+                    Tenidas para acompañarte desde el primer sendero
+                    hasta tu próxima incursión.
+
+                </p>
+
+
+                <a
+                    class="boton-albedo"
+                    href="productos.html"
+                >
+                    Explorar productos
+                </a>
+
+
+            </div>
+
+
+        </section>
+
+
+
+        <!-- ==================================================
+             PRODUCTOS DESTACADOS
+             ================================================== -->
+
+        <section
+            class="productos-inicio"
+            aria-labelledby="productos-destacados"
+        >
+
+
+            <div class="productos-introduccion">
+
+
+                <p class="etiqueta">
+                    PREPARA TU PRÓXIMA SALIDA
+                </p>
+
+
+                <h2 id="productos-destacados">
+                    Productos destacados
+                </h2>
+
+
+                <p>
+                    Encuentra la equipación para tu próxima aventura.
+                </p>
+
+
+            </div>
+
+
+
+            <div class="productos-grid">
+
+
+                <!-- CHAQUETA -->
+
+                <a
+                    class="producto-destacado"
+                    href="productos.html#chaquetas"
+                >
+
+
+                    <div class="producto-destacado-imagen">
+
+                        <img
+                            src="img/chaqueta-cordillera.png"
+                            alt="Chaqueta Cordillera"
+                        >
+
+                    </div>
+
+
+                    <div class="producto-destacado-info">
+
+                        <p class="producto-tipo">
+                            CHAQUETAS
+                        </p>
+
+                        <h3>
+                            Chaqueta Cordillera
+                        </h3>
+
+                        <p>
+                            Protección impermeable para condiciones
+                            cambiantes.
+                        </p>
+
+                        <p class="catalogo-precio">
+                            $59.990
+                        </p>
+
+                        <span>
+                            Ver colección →
+                        </span>
+
+                    </div>
+
+
+                </a>
+
+
+
+                <!-- POLAR -->
+
+                <a
+                    class="producto-destacado"
+                    href="productos.html#polar"
+                >
+
+
+                    <div class="producto-destacado-imagen">
+
+                        <img
+                            src="img/polar-sendero.png"
+                            alt="Polar Sendero"
+                        >
+
+                    </div>
+
+
+                    <div class="producto-destacado-info">
+
+                        <p class="producto-tipo">
+                            POLERONES Y POLAR
+                        </p>
+
+                        <h3>
+                            Polar Sendero
+                        </h3>
+
+                        <p>
+                            Abrigo ligero y cómodo para cada salida.
+                        </p>
+
+                        <p class="catalogo-precio">
+                            $29.990
+                        </p>
+
+                        <span>
+                            Ver colección →
+                        </span>
+
+                    </div>
+
+
+                </a>
+
+
+
+                <!-- PANTALÓN -->
+
+                <a
+                    class="producto-destacado"
+                    href="productos.html#pantalones"
+                >
+
+
+                    <div class="producto-destacado-imagen">
+
+                        <img
+                            src="img/pantalon-cumbre.png"
+                            alt="Pantalón Cumbre"
+                        >
+
+                    </div>
+
+
+                    <div class="producto-destacado-info">
+
+                        <p class="producto-tipo">
+                            PANTALONES
+                        </p>
+
+                        <h3>
+                            Pantalón Cumbre
+                        </h3>
+
+                        <p>
+                            Comodidad y libertad de movimiento en
+                            cualquier terreno.
+                        </p>
+
+                        <p class="catalogo-precio">
+                            $39.990
+                        </p>
+
+                        <span>
+                            Ver colección →
+                        </span>
+
+                    </div>
+
+
+                </a>
+
+
+            </div>
+
+
+        </section>
+
+
+
+        <!-- ==================================================
+             EXPERIENCIA ALBEDO - VIDEO
+             ================================================== -->
+
+        <section
+            class="container py-5"
+            aria-labelledby="experiencia-albedo"
+        >
+
+
+            <div class="row align-items-center g-5">
+
+
+                <!-- TEXTO -->
+
+                <div class="col-12 col-lg-5">
+
+
+                    <p class="etiqueta">
+                        VIVE EL OUTDOOR
+                    </p>
+
+
+                    <h2
+                        id="experiencia-albedo"
+                        class="mb-3"
+                    >
+                        La aventura comienza afuera
+                    </h2>
+
+
+                    <p class="text-secondary mb-4">
+
+                        Explora nuevos senderos, descubre paisajes
+                        y prepárate para disfrutar cada recorrido
+                        con ALBEDO Outdoor.
+
+                    </p>
+
+
+                    <a
+                        class="boton-albedo"
+                        href="productos.html"
+                    >
+                        Preparar mi aventura
+                    </a>
+
+
+                </div>
+
+
+
+                <!-- VIDEO -->
+
+                <div class="col-12 col-lg-7">
+
+
+                    <video
+                        class="w-100"
+                        controls
+                        preload="metadata"
+                        aria-label="Video de aventura y trekking de ALBEDO Outdoor"
+                    >
+
+                        <source
+                            src="video/aventura-albedo.mp4"
+                            type="video/mp4"
+                        >
+
+
+                        Tu navegador no soporta la reproducción de video.
+
+
+                    </video>
+
+
+                </div>
+
+
+            </div>
+
+
+        </section>
+
+
+
+        <!-- ==================================================
+             CONTACTO
+             ================================================== -->
+
+        <section class="inicio-contacto">
+
+
+            <div class="inicio-contacto-contenido">
+
+
+                <p class="etiqueta">
+                    ¿NECESITAS AYUDA?
+                </p>
+
+
+                <h2>
+                    Estamos para ayudarte
+                </h2>
+
+
+                <p>
+                    Consulta por productos, tallas o pedidos desde
+                    nuestro formulario de contacto.
+                </p>
+
+
+                <a
+                    class="boton-albedo"
+                    href="contacto.html"
+                >
+                    Contáctanos
+                </a>
+
+
+            </div>
+
+
+        </section>
+
+
+    </main>
+
+
+
+    <!-- ==================================================
+         FOOTER
+         ================================================== -->
+
+    <footer class="pie">
+
+
+        <p class="pie-marca">
+            ALBEDO OUTDOOR
+        </p>
+
+
+        <p>
+            &copy; 2026 ALBEDO Outdoor.
+        </p>
+
+
+    </footer>
+
+
+
+    <!-- ==================================================
+         JAVASCRIPT
+         ================================================== -->
+
+    <script src="carrito.js"></script>
+
+    <script src="sesion.js"></script>
+
+
+</body>
+
+</html>
