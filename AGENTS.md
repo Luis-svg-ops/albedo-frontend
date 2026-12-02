@@ -14,14 +14,14 @@
 - Mantener **Header, Navbar y Footer compartidos entre las páginas React**, según las instrucciones previas del profesor; actualizar el contenido central mediante React Router y reutilizar componentes, props y estado sin duplicar lógica.
 - `Sitio Old/`: páginas heredadas aún utilizadas (incluidas Nosotros, Blog, Contacto, Mis pedidos, paneles y detalle de producto). No afirmar que la migración está terminada.
 - Enlace de detalle heredado: `/Sitio%20Old/producto-detalle.html?id=<ID-real>`; **no** confundir el enlace a detalle con `productos.html#categoria`. Comprobar que el JS resuelva realmente el ID.
-- `react-app/src/data/products.ts`: productos iniciales tipados; `react-app/src/services/productRepository.ts`: CRUD y persistencia local. Se han documentado 15 productos base de 3 categorías, pero verificar el arreglo actual antes de editarlo.
+- `react-app/src/data/products.ts`: productos iniciales tipados; `react-app/src/services/productRepository.ts`: CRUD contra la API `/api/v1/productos` del backend; `products.ts` queda como catálogo de respaldo si el servidor no responde. Se han documentado 15 productos base de 3 categorías, pero verificar el arreglo actual antes de editarlo.
 - Conservar los datos de productos centralizados y los modelos TypeScript existentes; renderizar las tarjetas desde esos datos y mantener los contratos de ID, nombre, descripción, precio, categoría e imagen. No reconstruir funcionalidades ya implementadas.
-- Servicios React de carrito, login, registro, checkout y tema. LocalStorage histórico: `productosAdminAlbedo`, `usuarioSesionAlbedo`, `carritoAlbedo`, `ordenesAlbedo`, `albedo:theme:guest`. No cambiar claves/contratos sin migración justificada.
-- **Requisito previo registrado del profesor:** login local utilizando información de usuarios desde un archivo local. Mantener este requisito académico y comprobar el formato y alcance exactos en las instrucciones oficiales antes de modificar su implementación. La existencia de usuarios en localStorage no acredita por sí sola el cumplimiento del requisito de archivo local; no inventar un formato ni darlo por cumplido sin evidencia.
+- Servicios React de carrito, login, registro, checkout y tema. En EP3 el navegador solo guarda `usuarioSesionAlbedo` (datos del usuario + token JWT, sin contraseña), `carritoAlbedo` y `albedo:theme:guest`; usuarios, productos y órdenes viven en el backend. La clave antigua `usuariosAlbedo` se borra al iniciar. No cambiar claves/contratos sin migración justificada.
+- **EP3:** el login y el registro se hacen contra el backend Spring Boot (`albedo-backend`, `POST /api/v1/auth/login` y `/register`), que devuelve los datos del usuario y un token JWT. El requisito anterior de login con archivo local quedó reemplazado por esta integración.
 - Tema claro/oscuro **ya implementado** en React y compatible en parte con páginas antiguas según verificaciones históricas; comprobar flujos afectados, no volver a tratarlo como pendiente absoluto.
 - Conservar la preferencia y la **sincronización del tema entre páginas React, páginas antiguas y pestañas del mismo origen**, respetando las claves vigentes (incluida `albedo:theme:guest`) y `data-bs-theme`. Mantener un control de tema accesible en cada página heredada pertinente y comprobar contraste y legibilidad. Distintos puertos son distintos orígenes/localStorage; no alterar sesión, carrito ni pedidos al corregir el tema.
 - El logout antiguo fue corregido históricamente para conservar el carrito; revisar el código real antes de afirmar su estado actual.
-- **No existe backend ni pasarela de pago reales confirmados**: el checkout es una simulación académica. No usar credenciales reales, no afirmar autenticación o seguridad de producción.
+- **Existe un backend académico (Spring Boot + PostgreSQL + JWT), pero no hay pasarela de pago real**: el pago es simulado y la boleta se registra en el servidor. No usar credenciales reales, no afirmar autenticación o seguridad de producción.
 - El plugin Vite histórico `react-app/tools/legacySite.ts` expone páginas de `Sitio Old` durante desarrollo y las copia en build. Comprobar configuración real si cambia.
 
 ## 3. Diseño y contenido protegidos
@@ -48,7 +48,7 @@
 ## 5. Seguridad, calidad y vida útil
 
 - Aplicar la skill de ingeniería para seguridad proporcional al alcance: sin secretos ni contraseñas reales en frontend/almacenamiento público, entradas no confiables tratadas de forma segura, dependencia y permisos revisados.
-- Una tienda académica basada en localStorage **no es una aplicación segura de producción**. Si se plantea producción, diseñar por separado backend, autenticación/autorización, sesiones, almacenamiento servidor, controles OWASP, despliegue HTTPS y mantenimiento.
+- Aunque ahora usa backend con JWT y roles, sigue siendo una tienda académica y **no una aplicación segura de producción**. Si se plantea producción, diseñar por separado backend, autenticación/autorización, sesiones, almacenamiento servidor, controles OWASP, despliegue HTTPS y mantenimiento.
 - Mantener responsabilidad única, componentes reutilizables, modelos tipados, rutas claras, mensajes de error y accesibilidad por teclado.
 - Verificar responsive escritorio/tablet/móvil; Bootstrap presente no equivale a validación terminada.
 - No añadir dependencias, desplegar servicios, instalar herramientas o ejecutar scanners invasivos sin justificación y autorización.
@@ -80,10 +80,12 @@ npm.cmd --prefix .\react-app run test:navigation
 - Rúbrica documentada: 100 puntos; implementación 40 y exposición/demostración 60, sujetos a comprobación con documento oficial vigente.
 - Entregables documentados: repositorio GitHub público, frontend ZIP, README raíz real, **ERS V2**, documento de cobertura, presentación de unos 15 minutos y preguntas. Comprobar fecha, formatos y documentos antes de afirmar cumplimiento.
 - **Conservar los documentos y antecedentes de evaluaciones anteriores**, incluida ERS V1, rúbricas y evidencias; no eliminarlos ni sustituirlos sin autorización. Utilizarlos como antecedentes para ERS V2 y distinguirlos de los entregables y resultados actuales de EP2.
-- Explicar que la migración puede ser parcial y que el checkout es simulado; no inventar backend ni pagos reales.
+- Explicar que el pago es simulado; no inventar pagos reales.
 - Frente a fallas, clasificar impacto y severidad, reproducir, hallar causa, corregir y aportar evidencia y métricas genuinas. No inventar correcciones específicas no comunicadas por el profesor.
 
 ## 8. Continuidad y estado local al recibir nuevas instrucciones
+
+- **Actualización 2 de diciembre de 2026 (EP3):** el proyecto se publicó en `Luis-svg-ops/albedo-frontend` (rama `main`) y el backend en `Luis-svg-ops/albedo-backend`. El frontend consume la API `/api/v1` con fetch. Pruebas: Jasmine/Karma 101/101 y Node 56/56. Las notas siguientes son históricas de EP2.
 
 - Estado Git comprobado al actualizar este documento el **9 de noviembre de 2026**: rama `react`, HEAD local **`e611fce`**, mensaje `fix: unificar menus de categorias React y Sitio Old`. El seguimiento local mostró `react...origin/react [ahead 1]`; no se consultó ni actualizó el remoto. `AGENTS.md` tenía cambios locales y `ALBEDO_CONTINUIDAD_COMPLETA_2026-11-09.md` seguía no versionado. Volver a comprobar el estado antes de trabajar; esta nota no autoriza commit ni push.
 - Vite inició históricamente en `http://localhost:5173/`. No inferir que continúa ejecutándose.
