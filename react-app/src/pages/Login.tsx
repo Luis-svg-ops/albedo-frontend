@@ -6,6 +6,7 @@ import Button from '../components/ui/Button'
 import { createLoginService } from '../services/loginService'
 import { sessionLoginService, sessionState } from '../services/sessionStore'
 import { validateLoginEmail, validateLoginPassword } from '../services/loginValidation'
+import { errorMessage } from '../services/api'
 import './Login.css'
 
 const defaultService = sessionLoginService
@@ -24,29 +25,27 @@ export default function Login({ service = defaultService, redirectLegacy = redir
   const [message, setMessage] = useState('')
   const [successName, setSuccessName] = useState<string | null>(null)
   const [storageError, setStorageError] = useState('')
+  const [sending, setSending] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const submitted = useRef(false)
   const errors = { email: validateLoginEmail(email), password: validateLoginPassword(password) }
 
   useEffect(() => {
-    let active = true
     const previousTitle = document.title
     document.title = 'ALBEDO Outdoor | Iniciar sesión'
-    // Inicializa después del montaje y cancela la publicación de errores al salir.
-    Promise.resolve().then(() => { if (active) service.initializeAdministrator() }).catch(() => {
-      if (active) setStorageError('No se pudieron leer o guardar los usuarios. Tus datos se conservan; revisa el almacenamiento y vuelve a intentar.')
-    })
-    return () => { active = false; document.title = previousTitle; if (timer.current) clearTimeout(timer.current) }
-  }, [service])
+    return () => { document.title = previousTitle; if (timer.current) clearTimeout(timer.current) }
+  }, [])
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitted.current) return
+    if (submitted.current || sending) return
     setTouched({ email: true, password: true })
     setNeutral(false)
     setStorageError('')
+    setSending(true)
     try {
-      const result = service.authenticate(email, password)
+      // El backend valida la contraseña con BCrypt y responde con los datos del usuario y su token JWT.
+      const result = await service.authenticate(email, password)
       if (result.status !== 'success') {
         setMessage(result.message)
         setNeutral(result.status === 'incorrect')
@@ -71,9 +70,11 @@ export default function Login({ service = defaultService, redirectLegacy = redir
         if (result.destination === 'index.html') navigate('/index.html')
         else redirectLegacy('/' + result.destination)
       }, 700)
-    } catch {
+    } catch (cause) {
       setMessage('')
-      setStorageError('No se pudo iniciar sesión porque el almacenamiento no está disponible o contiene datos inválidos. No se ha reemplazado tu sesión anterior. Inténtalo nuevamente.')
+      setStorageError(`No se pudo iniciar sesión. ${errorMessage(cause, 'Inténtalo nuevamente.')}`)
+    } finally {
+      setSending(false)
     }
   }
   function edited(field: 'email' | 'password', value: string) {
@@ -103,7 +104,7 @@ export default function Login({ service = defaultService, redirectLegacy = redir
             disabled={successName !== null} onChange={(event) => edited('password', event.target.value)}
             hint={'Mínimo 10 caracteres, al menos una letra, un número y un símbolo: % & $ # / ( ) = " !.' + (!neutral && touched.password && !errors.password ? ' Formato válido; no confirma la contraseña de una cuenta.' : '')}
             error={!neutral && touched.password ? errors.password : undefined} /></div>
-          <Button type="submit" className="login-submit px-4 py-2" disabled={successName !== null}>Iniciar sesión</Button>
+          <Button type="submit" className="login-submit px-4 py-2" disabled={successName !== null || sending}>{sending ? 'Ingresando…' : 'Iniciar sesión'}</Button>
           <p className="mt-4 mb-0 small">¿No tienes una cuenta? <Link to="/registro.html">Registrarse</Link></p>
           <div id="mensajeResultadoLogin" role="alert" className={message || storageError ? `alert ${successName !== null ? 'alert-success' : 'alert-danger'} mt-4` : ''}>
             {storageError || message}

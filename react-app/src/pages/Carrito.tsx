@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cartRepository, cartState, useCart } from '../services/cartStore'
 import { createCheckoutService, type Order, type PaymentResult } from '../services/checkoutService'
@@ -6,13 +6,12 @@ import { formatPrice, productImageUrl } from '../services/productSelection'
 import type { CartItem } from '../services/cartRepository'
 import './Carrito.css'
 import DeliveryForm from '../components/DeliveryForm'
-import { deliveryFor, emptyDelivery, validateDelivery } from '../services/commerceService'
-import { useSession } from '../services/sessionStore'
+import { deliveryFor, fetchProfile, validateDelivery } from '../services/commerceService'
+import { api, useSession } from '../services/sessionStore'
+import { reloadProducts } from '../services/productStore'
+import { errorMessage } from '../services/api'
 
-const checkout = createCheckoutService({
-  getItem: (key) => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-}, cartRepository)
+const checkout = createCheckoutService(api, cartRepository)
 
 export default function Carrito() {
   const { user } = useSession()
@@ -20,9 +19,8 @@ export default function Carrito() {
 }
 function CartContent() {
   const { user } = useSession()
-  const [delivery, setDelivery] = useState(() => {
-    try { return deliveryFor(localStorage, user) } catch { return { ...emptyDelivery } }
-  })
+  const isClient = user?.tipoUsuario === 'Cliente'
+  const [delivery, setDelivery] = useState(() => deliveryFor(user))
   const { items, total, error: storageError } = useCart()
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -31,7 +29,18 @@ function CartContent() {
   const [warning, setWarning] = useState('')
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
-  const attempt = useRef<string | null>(null)
+
+  // Precarga la dirección guardada en el perfil del cliente (GET /auth/me) sin pisar lo que ya escribió.
+  useEffect(() => {
+    if (!isClient) return
+    let active = true
+    fetchProfile(api).then((profile) => {
+      if (!active) return
+      const saved = deliveryFor(user, profile)
+      setDelivery((current) => ({ ...saved, ...Object.fromEntries(Object.entries(current).filter(([, value]) => value)) }))
+    }).catch(() => { /* sin perfil: el formulario queda para completarlo a mano */ })
+    return () => { active = false }
+  }, [isClient, user])
 
   function change(action: () => void, success = '') {
     try {
@@ -55,35 +64,28 @@ function CartContent() {
     input.value = String(cartState.getSnapshot().items.find((row) => row.id === item.id && row.color === item.color)?.cantidad ?? item.cantidad)
   }
   async function pay() {
-    if (submitting.current || receipt) return
+    if (submitting.current || receipt || !isClient) return
     const deliveryError = validateDelivery(delivery)
     if (deliveryError) { setError(deliveryError); return }
     submitting.current = true
     setBusy(true)
     setError('')
     setMessage('')
-    attempt.current ??= crypto.randomUUID()
     try {
-      const run = () => checkout.pay(result, attempt.current!, delivery)
-      // Chrome coordina las compras React entre pestañas del mismo origen.
-      const response = navigator.locks ? await navigator.locks.request('albedo-checkout', run) : run()
+      const response = await checkout.pay(result, delivery)
       if (response.status === 'rechazado') {
         setError('Pago simulado rechazado. No se registró ninguna orden y tu carrito se conserva. Puedes volver a intentar.')
       } else {
         setReceipt(response.order)
         setWarning(response.warning)
+        void reloadProducts() // el servidor descontó stock
       }
     } catch (cause) {
-      setError(`No se pudo completar la compra. El carrito se conserva. ${cause instanceof Error ? cause.message : 'Revisa el almacenamiento e inténtalo de nuevo.'}`)
+      setError(`No se pudo completar la compra. El carrito se conserva. ${errorMessage(cause)}`)
     } finally {
       submitting.current = false
       setBusy(false)
     }
-  }
-  function retryCleanup() {
-    if (!receipt) return
-    try { setWarning(checkout.finish(receipt).warning); setError('') }
-    catch { setError('No se pudo leer el carrito para completar su limpieza. La orden ya está guardada; no repitas el pago.') }
   }
 
   return (
@@ -95,12 +97,11 @@ function CartContent() {
       </div>}
       {message && <p role="status" className="alert alert-secondary">{message}</p>}
       {receipt && <section className="alert alert-success" role="status" aria-label="Confirmación de compra">
-        <h2 className="h4">Compra simulada aprobada</h2>
-        <p>Orden <strong>{receipt.numeroOrden}</strong> guardada. Total: {formatPrice(receipt.total)}. No se realizó ningún cobro real.</p>
+        <h2 className="h4">Compra registrada</h2>
+        <p>Orden <strong>{receipt.numeroOrden}</strong> guardada en el servidor. Total: {formatPrice(receipt.total)}. El pago es simulado: no se realizó ningún cobro real.</p>
         <p>Entrega: {receipt.entrega?.metodo === 'retiro' ? 'Retiro coordinado' : 'Domicilio'}. <Link to={`/pedido-detalle.html?id=${encodeURIComponent(receipt.id)}`}>Consultar pedido</Link></p>
         {warning && <p className="alert alert-warning">{warning}</p>}
-        {warning ? <button type="button" className="btn btn-outline-secondary" onClick={retryCleanup}>Reintentar limpieza del carrito</button>
-          : <Link className="btn btn-primary" to="/productos.html">Seguir comprando</Link>}
+        <Link className="btn btn-primary" to="/productos.html">Seguir comprando</Link>
       </section>}
       {!items.length && !storageError && !receipt && <div className="alert alert-secondary" role="status">
         Tu carrito está vacío. <Link to="/productos.html">Ver productos</Link>
@@ -133,7 +134,14 @@ function CartContent() {
             onClick={() => change(cartRepository.clear, 'Carrito vaciado.')}>Vaciar carrito</button>
           <p className="carrito-total fw-bold mb-0" aria-live="polite">Total: {formatPrice(total)}</p>
         </div>
-        {!receipt && <section className="carrito-pago mt-4" aria-labelledby="pago-titulo">
+        {!receipt && !user && <div className="alert alert-info mt-4" role="status">
+          Para finalizar la compra debes iniciar sesión con una cuenta de cliente.{' '}
+          <Link to="/login.html">Iniciar sesión</Link> o <Link to="/registro.html">crear una cuenta</Link>.
+        </div>}
+        {!receipt && user && !isClient && <div className="alert alert-warning mt-4" role="alert">
+          Tu cuenta es de tipo {user.tipoUsuario}. Solo los clientes pueden realizar compras.
+        </div>}
+        {!receipt && isClient && <section className="carrito-pago mt-4" aria-labelledby="pago-titulo">
           <h2 id="pago-titulo" className="h4">Pago simulado · demostración académica</h2>
           <p>No se solicitan datos bancarios ni se realizan cobros reales. Elige el resultado para probar ambos escenarios.</p>
           <DeliveryForm value={delivery} onChange={setDelivery} disabled={busy} />
@@ -142,7 +150,7 @@ function CartContent() {
             <option value="aprobado">Pago aprobado</option><option value="rechazado">Pago rechazado</option>
           </select>
           <button type="button" className="btn btn-primary mt-3" disabled={busy || !!storageError} onClick={pay}>
-            {busy ? 'Procesando demostración…' : 'Finalizar compra'}
+            {busy ? 'Procesando compra…' : 'Finalizar compra'}
           </button>
         </section>}
       </>}

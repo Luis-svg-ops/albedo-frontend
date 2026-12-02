@@ -8,11 +8,11 @@ import { regiones } from '../data/regions'
 import { createRegistrationService } from '../services/registrationService'
 import { emptyRegistration, localDateValue, validateRegistration } from '../services/registrationValidation'
 import type { RegistrationErrors, RegistrationField } from '../services/registrationValidation'
+import { api, sessionLoginService } from '../services/sessionStore'
+import { errorMessage } from '../services/api'
 import './Registro.css'
 
-const defaultService = createRegistrationService({
-  getItem: (key) => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value),
-})
+const defaultService = createRegistrationService(api)
 export default function Registro({ service = defaultService }: { service?: ReturnType<typeof createRegistrationService> }) {
   const navigate = useNavigate()
   const [values, setValues] = useState({ ...emptyRegistration })
@@ -20,6 +20,7 @@ export default function Registro({ service = defaultService }: { service?: Retur
   const [serverErrors, setServerErrors] = useState<RegistrationErrors>({})
   const [message, setMessage] = useState('')
   const [success, setSuccess] = useState(false)
+  const [sending, setSending] = useState(false)
   const submitted = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const errors = { ...validateRegistration(values), ...serverErrors }
@@ -44,20 +45,25 @@ export default function Registro({ service = defaultService }: { service?: Retur
     setServerErrors({})
     setMessage('')
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitted.current) return
+    if (submitted.current || sending) return
     setTouched(Object.fromEntries(Object.keys(emptyRegistration).map((field) => [field, true])))
     setServerErrors({})
+    setSending(true)
     try {
-      const result = service.register(values)
+      const result = await service.register(values)
       setMessage(result.message)
       if (result.status === 'invalid') { setServerErrors(result.errors); return }
       submitted.current = true
+      // El backend devuelve el token junto con los datos: la cuenta nueva queda con sesión iniciada como cliente.
+      sessionLoginService.saveSession(result.auth)
       setSuccess(true)
-      timer.current = setTimeout(() => navigate('/login.html'), 1500)
-    } catch {
-      setMessage('No se pudo guardar la cuenta. Tus usuarios y sesión anteriores se conservan. Revisa el almacenamiento e inténtalo nuevamente.')
+      timer.current = setTimeout(() => navigate('/index.html'), 1500)
+    } catch (cause) {
+      setMessage(`No se pudo crear la cuenta. ${errorMessage(cause, 'Inténtalo nuevamente.')}`)
+    } finally {
+      setSending(false)
     }
   }
   function input(field: RegistrationField, label: string, props: ComponentPropsWithoutRef<'input'> = {}) {
@@ -110,7 +116,7 @@ export default function Registro({ service = defaultService }: { service?: Retur
             <p className="form-text">Mínimo 10 caracteres, al menos una letra, un número y un símbolo: % &amp; $ # / ( ) = &quot; !</p></div>
           <div className="col-12 col-md-6 mb-4">{input('confirmarContrasena', 'Confirmar contraseña', { type: 'password', minLength: 10, autoComplete: 'new-password', placeholder: 'Repite tu contraseña' })}</div>
         </div>
-        <Button type="submit" className="registro-submit px-4 py-2" disabled={success}>Crear cuenta</Button>
+        <Button type="submit" className="registro-submit px-4 py-2" disabled={success || sending}>{sending ? 'Creando cuenta…' : 'Crear cuenta'}</Button>
         <p className="mt-4 mb-0 small">¿Ya tienes una cuenta? <Link to="/login.html">Iniciar sesión</Link></p>
         <div id="mensajeResultadoRegistro" role="alert" className={message ? `alert ${success ? 'alert-success' : 'alert-danger'} mt-4` : ''}>{message}</div>
       </form>

@@ -1,10 +1,11 @@
 import { productosBase } from '../data/products.ts'
-import type { Product, ProductColor, StoragePort } from '../data/productTypes.ts'
+import type { Product, ProductColor } from '../data/productTypes.ts'
+import type { ApiClient } from './api.ts'
 
-export const PRODUCTS_KEY = 'productosAdminAlbedo'
 const clone = <T,>(value: T): T => structuredClone(value)
 
-function normalizeProduct(value: unknown): Product {
+/** Convierte un producto de la API (precio y stock llegan como números decimales) al modelo del frontend. */
+export function normalizeProduct(value: unknown): Product {
   if (!value || typeof value !== 'object') throw new Error('Producto inválido')
   const row = value as Record<string, unknown>
   const base = productosBase.find((product) => product.id === row.id)
@@ -25,49 +26,37 @@ function normalizeProduct(value: unknown): Product {
     colores: clone(colors as ProductColor[]),
     ...(row.oferta === true ? { oferta: true } : {}),
     ...(typeof row.codigo === 'string' ? { codigo: row.codigo } : {}),
-    ...(row.stock !== undefined ? { stock: Number(row.stock) } : {}),
-    ...(row.stockCritico !== undefined ? { stockCritico: row.stockCritico === '' ? '' : Number(row.stockCritico) } : {}),
+    ...(row.stock !== undefined && row.stock !== null ? { stock: Number(row.stock) } : {}),
+    ...(row.stockCritico !== undefined && row.stockCritico !== null ? { stockCritico: Number(row.stockCritico) } : {}),
   }
 }
 
-// Puerto inyectable para reutilizar la lógica en Jasmine/Karma sin depender del DOM.
-export function createProductRepository(storage: StoragePort, onChange = () => {}) {
-  function list(): Product[] {
-    const raw = storage.getItem(PRODUCTS_KEY)
-    if (raw === null) return clone(productosBase)
-    const rows: unknown = JSON.parse(raw)
-    if (!Array.isArray(rows)) throw new Error('Catálogo guardado inválido')
-    const products = rows.map(normalizeProduct)
-    if (new Set(products.map((p) => p.id)).size !== products.length) throw new Error('Identificadores duplicados')
-    return products
-  }
-  function save(products: Product[]) {
-    storage.setItem(PRODUCTS_KEY, JSON.stringify(products))
-    onChange()
-  }
+/** Campos que acepta el backend. La imagen se conserva; los productos nuevos usan el logo como marcador. */
+function payload(product: Partial<Product>) {
+  const { id, nombre, descripcion, precio, categoria, imagen, colores, codigo, stock, stockCritico, oferta } = product
+  return { id, nombre, descripcion, precio, categoria, imagen: imagen || 'img/logo-albedo.png', colores: colores ?? [],
+    codigo, stock, stockCritico: stockCritico ?? '', oferta: oferta ?? false }
+}
+
+// CRUD de productos contra /api/v1/productos. Leer es público; crear, editar y eliminar exigen ROLE_ADMIN en el servidor.
+export function createProductRepository(api: ApiClient) {
+  const path = (id: string) => `/productos/${encodeURIComponent(id)}`
   return {
-    list,
-    get: (id: string) => list().find((product) => product.id === id),
-    create(product: Product) {
-      const products = list()
-      if (products.some((p) => p.id === product.id)) throw new Error('El producto ya existe')
-      const created = normalizeProduct(product)
-      save([...products, created])
-      return created
+    async list(): Promise<Product[]> {
+      const rows = await api<unknown[]>('/productos', { auth: false })
+      if (!Array.isArray(rows)) throw new Error('El catálogo recibido no es válido')
+      return rows.map(normalizeProduct)
     },
-    update(id: string, changes: Partial<Omit<Product, 'id'>>) {
-      const products = list()
-      const index = products.findIndex((p) => p.id === id)
-      if (index === -1) throw new Error('Producto no encontrado')
-      const updated = normalizeProduct({ ...products[index], ...changes, id })
-      products[index] = updated
-      save(products)
-      return updated
+    async create(product: Product) {
+      return normalizeProduct(await api('/productos', { method: 'POST', body: payload(product) }))
     },
-    remove(id: string) {
-      const products = list()
-      if (!products.some((p) => p.id === id)) throw new Error('Producto no encontrado')
-      save(products.filter((p) => p.id !== id))
+    async update(id: string, changes: Partial<Omit<Product, 'id'>>) {
+      const body: Record<string, unknown> = payload(changes)
+      delete body.id
+      return normalizeProduct(await api(path(id), { method: 'PATCH', body }))
+    },
+    async remove(id: string) {
+      await api(path(id), { method: 'DELETE' })
     },
   }
 }

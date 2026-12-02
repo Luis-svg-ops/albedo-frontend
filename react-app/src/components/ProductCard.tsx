@@ -4,6 +4,7 @@ import type { Product } from '../data/productTypes'
 import type { CartItem } from '../services/cartRepository'
 import { formatPrice, productCartItem, productImageUrl, selectedColor } from '../services/productSelection'
 import { useCart } from '../services/cartStore'
+import { useSession } from '../services/sessionStore'
 
 type ProductCardProps = { product: Product; onAdd: (item: CartItem) => void; imageId?: string }
 
@@ -16,6 +17,8 @@ export default function ProductCard({ product, onAdd, imageId }: ProductCardProp
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const selected = selectedColor(product, colorName)
   const { items } = useCart()
+  const { user } = useSession()
+  const staff = user !== null && user.tipoUsuario !== 'Cliente'
   const units = items.filter((item) => item.id === product.id && item.color === (selected?.nombre ?? ''))
     .reduce((sum, item) => sum + item.cantidad, 0)
   const previewColor = product.colores.find((color) => color.nombre === preview)
@@ -59,11 +62,12 @@ export default function ProductCard({ product, onAdd, imageId }: ProductCardProp
           ))}
         </div>
       )}
-      <button className="boton-albedo catalogo-agregar-carrito" type="button" disabled={added} onClick={add}
+      {staff ? <p className="small text-body-secondary">Solo los clientes pueden comprar.</p>
+      : <button className="boton-albedo catalogo-agregar-carrito" type="button" disabled={added} onClick={add}
         title={units > 0 ? `${units} unidades en carrito${selected ? ` · ${selected.nombre}` : ''}` : undefined}>
         {added ? 'Añadido ✓' : 'Añadir al carrito'}
         {units > 0 && <span aria-label={`${units} unidades${selected ? `, color ${selected.nombre}` : ''}`}>&nbsp;({units})</span>}
-      </button>
+      </button>}
       <span className="visually-hidden" role="status">{added ? `${product.nombre} añadido al carrito` : ''}</span>
       {error && <p className="text-danger small mt-2" role="alert">{error}</p>}
       <a className="catalogo-ver-detalle" href={detailUrl}>Ver detalle →</a>

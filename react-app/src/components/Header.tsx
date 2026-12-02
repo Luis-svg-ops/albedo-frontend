@@ -78,7 +78,9 @@ export default function Header({ cartCount }: HeaderProps) {
             Inicio
           </Link>
 
-          {primaryLinks.filter(({ href }) => !user || (href !== 'login.html' && href !== 'registro.html')).map(({ label, href }) =>
+          {primaryLinks.filter(({ href }) => !user || (href !== 'login.html' && href !== 'registro.html'
+            // Administrador y vendedor no compran: no ven el carrito.
+            && (href !== 'carrito.html' || user.tipoUsuario === 'Cliente'))).map(({ label, href }) =>
             href.endsWith('.html') ? (
               <Link
                 key={href}

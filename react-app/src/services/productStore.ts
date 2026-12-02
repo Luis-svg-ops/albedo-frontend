@@ -1,44 +1,38 @@
 import { useSyncExternalStore } from 'react'
 import { productosBase } from '../data/products'
-import { createProductRepository, PRODUCTS_KEY } from './productRepository'
+import type { Product } from '../data/productTypes'
+import { createProductRepository } from './productRepository'
+import { api } from './sessionStore'
+import { errorMessage } from './api'
 
-const initialSnapshot = { products: productosBase, error: '' }
+type ProductSnapshot = { products: Product[]; error: string; loading: boolean }
+const initialSnapshot: ProductSnapshot = { products: productosBase, error: '', loading: true }
 let snapshot = initialSnapshot
-let initialized = false
+let request: Promise<void> | null = null
 const listeners = new Set<() => void>()
 
-export const productRepository = createProductRepository({
-  getItem: (key) => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-}, refresh)
+export const productRepository = createProductRepository(api)
 
-function refresh() {
-  try {
-    snapshot = { products: productRepository.list(), error: '' }
-  } catch {
-    snapshot = { products: productosBase, error: 'No se pudieron leer los productos guardados. Se muestra el catálogo original sin sobrescribir tus datos.' }
-  }
-  initialized = true
+function publish(next: ProductSnapshot) {
+  snapshot = next
   listeners.forEach((listener) => listener())
 }
-function getSnapshot() {
-  if (!initialized) refresh()
-  return snapshot
+
+/** Vuelve a pedir el catálogo al backend (por ejemplo, después de una compra o de editar un producto). */
+export function reloadProducts(): Promise<void> {
+  request ??= productRepository.list()
+    .then((products) => publish({ products, error: '', loading: false }))
+    .catch((cause) => publish({ products: snapshot.loading ? productosBase : snapshot.products, loading: false,
+      error: `No se pudo cargar el catálogo desde el servidor. ${errorMessage(cause)} Se muestra el catálogo de referencia.` }))
+    .finally(() => { request = null })
+  return request
 }
-function onStorage(event: StorageEvent) {
-  if ((event.key === PRODUCTS_KEY || event.key === null) && event.storageArea === window.localStorage) refresh()
-}
+
 function subscribe(listener: () => void) {
-  if (!listeners.size) {
-    window.addEventListener('storage', onStorage)
-    refresh()
-  }
+  if (!listeners.size && snapshot.loading) void reloadProducts()
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-    if (!listeners.size) window.removeEventListener('storage', onStorage)
-  }
+  return () => { listeners.delete(listener) }
 }
 export function useProducts() {
-  return useSyncExternalStore(subscribe, getSnapshot, () => initialSnapshot)
+  return useSyncExternalStore(subscribe, () => snapshot, () => initialSnapshot)
 }

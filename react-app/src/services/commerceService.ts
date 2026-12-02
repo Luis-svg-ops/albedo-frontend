@@ -1,10 +1,9 @@
-import type { StoragePort } from '../data/productTypes'
-import type { Order } from './checkoutService.ts'
-import { ORDERS_KEY } from './checkoutService.ts'
-import { readStoredUsers, USERS_KEY } from './loginService.ts'
-import type { SessionUser } from './sessionState'
-import { validateRegistration } from './registrationValidation.ts'
+import type { ApiClient } from './api.ts'
+import { orderFromApi, type Order } from './checkoutService.ts'
+import type { SessionUser } from './sessionState.ts'
 import type { RegistrationValues } from './registrationValidation.ts'
+import { validateRegistration } from './registrationValidation.ts'
+import { registrationPayload } from './registrationService.ts'
 import { regiones } from '../data/regions.ts'
 
 export type Delivery = {
@@ -21,51 +20,53 @@ export function validateDelivery(value: Delivery): string {
   if (value.metodo === 'domicilio' && (!Object.hasOwn(regiones, value.region) || !regiones[value.region]?.includes(value.comuna) || value.calle.trim().length < 3 || value.calle.length > 150 || !/^\d{1,7}$/.test(value.numero) || value.unidad.length > 20)) return 'Completa región, comuna, calle y número válidos.'
   return ''
 }
-export function deliveryFor(storage: StoragePort, user: SessionUser | null): Delivery {
+
+/** Perfil del usuario según el backend (GET /auth/me y /usuarios). Nunca incluye la contraseña. */
+export type UserProfile = {
+  id?: number; run: string; nombre: string; apellidos: string; correo: string; tipoUsuario: string; roles?: string[]
+  region?: string | null; comuna?: string | null; calle?: string | null; numeroDomicilio?: string | null; numeroUnidad?: string | null
+}
+/** Datos de entrega precargados desde la sesión y, si está disponible, desde el perfil guardado en el servidor. */
+export function deliveryFor(user: SessionUser | null, profile?: UserProfile | null): Delivery {
   if (!user) return { ...emptyDelivery }
-  const record = readStoredUsers(storage).find((row) => String(row.correo).toLowerCase() === user.correo.toLowerCase())
-  const field = (key: string) => typeof record?.[key] === 'string' ? record[key] as string : ''
   return { ...emptyDelivery, nombre: user.nombre, apellidos: user.apellidos, correo: user.correo,
-    telefono: field('telefono'), region: field('region'), comuna: field('comuna'), calle: field('calle'), numero: field('numeroDomicilio'), unidad: field('numeroUnidad') }
+    region: profile?.region ?? '', comuna: profile?.comuna ?? '', calle: profile?.calle ?? '',
+    numero: profile?.numeroDomicilio ?? '', unidad: profile?.numeroUnidad ?? '' }
 }
-export type ShopOrder = Order & { entrega?: Delivery }
+export function fetchProfile(api: ApiClient) {
+  return api<UserProfile>('/auth/me')
+}
+
+export type ShopOrder = Order
 export const orderStatuses = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 'Cancelado'] as const
-export function readOrders(storage: StoragePort): ShopOrder[] {
-  const rows: unknown = JSON.parse(storage.getItem(ORDERS_KEY) ?? '[]')
-  if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === 'object' && typeof row.id === 'string'
-    && row.cliente && typeof row.cliente.correo === 'string' && Number.isFinite(row.total) && row.total >= 0
-    && Array.isArray(row.productos) && row.productos.every((item: Record<string, unknown>) => item && typeof item.nombre === 'string' && Number.isFinite(item.precio) && Number.isFinite(item.subtotal) && Number.isSafeInteger(item.cantidad)))) throw new Error('Órdenes inválidas; no se sobrescribieron datos.')
-  return rows
-}
-export function ordersFor(storage: StoragePort, user: SessionUser | null) {
+
+/** Un cliente ve solo sus compras; administrador y vendedor ven todas. El servidor aplica la misma regla. */
+export async function listOrders(api: ApiClient, user: SessionUser | null): Promise<ShopOrder[]> {
   if (!user) return []
-  return readOrders(storage).filter((order) => user.tipoUsuario !== 'Cliente' || order.cliente?.correo?.toLowerCase() === user.correo.toLowerCase())
+  const rows = await api<unknown[]>(user.tipoUsuario === 'Cliente' ? '/boletas/mias' : '/boletas')
+  return rows.map(orderFromApi)
 }
-export function changeOrderStatus(storage: StoragePort, user: SessionUser | null, id: string, status: string) {
+export async function getOrder(api: ApiClient, id: string): Promise<ShopOrder> {
+  return orderFromApi(await api(`/boletas/${encodeURIComponent(id)}`))
+}
+export async function changeOrderStatus(api: ApiClient, user: SessionUser | null, id: string, status: string): Promise<ShopOrder> {
   if (user?.tipoUsuario !== 'Administrador') throw new Error('Solo el administrador puede cambiar estados.')
   if (!orderStatuses.some((item) => item === status)) throw new Error('Estado inválido.')
-  const rows = readOrders(storage)
-  const order = rows.find((row) => row.id === id)
-  if (!order) throw new Error('Orden inexistente.')
-  order.estado = status
-  storage.setItem(ORDERS_KEY, JSON.stringify(rows))
+  return orderFromApi(await api(`/boletas/${encodeURIComponent(id)}/estado`, { method: 'PATCH', body: { estado: status } }))
 }
-export function saveManagedUser(storage: StoragePort, actor: SessionUser | null, values: RegistrationValues, role: string, originalEmail?: string) {
-  if (actor?.tipoUsuario !== 'Administrador') throw new Error('Acceso no permitido.')
-  if (!['Cliente', 'Vendedor', 'Administrador'].includes(role)) throw new Error('Rol inválido.')
+
+// Gestión de usuarios (solo administrador; el servidor exige ROLE_ADMIN).
+export const userRoles = ['Cliente', 'Vendedor', 'Administrador'] as const
+export function listUsers(api: ApiClient) {
+  return api<UserProfile[]>('/usuarios')
+}
+export function createManagedUser(api: ApiClient, values: RegistrationValues, role: string) {
+  if (!userRoles.some((item) => item === role)) throw new Error('Rol inválido.')
   const errors = validateRegistration(values)
   if (Object.keys(errors).length) throw new Error(Object.values(errors).join(' '))
-  const rows = readStoredUsers(storage)
-  const index = originalEmail ? rows.findIndex((row) => row.correo === originalEmail) : -1
-  if (originalEmail && index < 0) throw new Error('Usuario inexistente.')
-  const correo = values.correo.trim().toLowerCase()
-  const run = values.rutNumero.trim() + values.digitoVerificador.trim().toUpperCase()
-  if (rows.some((row, i) => i !== index && (String(row.correo).toLowerCase() === correo || String(row.run) === run))) throw new Error('Correo o RUT duplicado.')
-  if (originalEmail === actor.correo && (role !== 'Administrador' || correo !== actor.correo)) throw new Error('No puedes cambiar tu propio rol ni correo durante la sesión.')
-  const { confirmarContrasena: confirmation, ...fields } = values
-  void confirmation
-  const record = { ...(index >= 0 ? rows[index] : {}), ...fields, correo, run, tipoUsuario: role }
-  if (index >= 0) rows[index] = record
-  else rows.push(record)
-  storage.setItem(USERS_KEY, JSON.stringify(rows))
+  return api<UserProfile>('/usuarios', { method: 'POST', body: { ...registrationPayload(values), tipoUsuario: role } })
+}
+export function changeUserRole(api: ApiClient, id: number, role: string) {
+  if (!userRoles.some((item) => item === role)) throw new Error('Rol inválido.')
+  return api<UserProfile>(`/usuarios/${id}/rol`, { method: 'PATCH', body: { tipoUsuario: role } })
 }
